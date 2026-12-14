@@ -1,7 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_strings.dart';
 import '../services/anti_spam.dart';
+import '../theme/app_theme.dart';
+import '../widgets/ui_utils.dart';
+import '../widgets/app_background.dart';
+import '../widgets/bus_mark.dart';
+import '../widgets/fade_slide_in.dart';
+import '../widgets/glass_card.dart';
 import 'repository_report_form_gateway.dart';
 import 'report_form_gateway.dart';
 
@@ -35,7 +44,7 @@ class AddReportScreen extends StatefulWidget {
 }
 
 class _AddReportScreenState extends State<AddReportScreen> {
-  static const _crowdLabels = {1: 'Faible', 2: 'Moyenne', 3: 'Élevée'};
+  static const _crowdLevels = [1, 2, 3];
 
   static const _statusIcons = {
     ReportStatus.passage: Icons.directions_bus,
@@ -60,7 +69,10 @@ class _AddReportScreenState extends State<AddReportScreen> {
 
   String? _loadError;
   String? _submitError;
+
+  /// Secondes restantes avant de pouvoir renvoyer (anti-spam), sinon null.
   int? _blockedSeconds;
+  Timer? _countdown;
 
   late final ReportFormGateway _gateway =
       widget.gateway ?? RepositoryReportFormGateway();
@@ -71,6 +83,35 @@ class _AddReportScreenState extends State<AddReportScreen> {
   void initState() {
     super.initState();
     _loadLines();
+  }
+
+  @override
+  void dispose() {
+    _countdown?.cancel();
+    super.dispose();
+  }
+
+  /// Affiche le compte à rebours et le met à jour jusqu'à zéro.
+  void _startCountdown(DateTime lastReportAt, DateTime now) {
+    _countdown?.cancel();
+    setState(() {
+      _blockedSeconds = widget.antiSpam.remainingSeconds(
+        lastReportAt,
+        now: now,
+      );
+    });
+    // Vérifié plus d'une fois par seconde pour ne jamais sauter de chiffre.
+    _countdown = Timer.periodic(const Duration(milliseconds: 250), (timer) {
+      final left = widget.antiSpam.remainingSeconds(lastReportAt, now: _now());
+      if (left == 0) timer.cancel();
+      final shown = left == 0 ? null : left;
+      if (shown != _blockedSeconds) setState(() => _blockedSeconds = shown);
+    });
+  }
+
+  void _stopCountdown() {
+    _countdown?.cancel();
+    _blockedSeconds = null;
   }
 
   Future<void> _loadLines() async {
@@ -94,7 +135,7 @@ class _AddReportScreenState extends State<AddReportScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _loadError = 'Impossible de charger les lignes.';
+        _loadError = context.tr.linesError;
       });
     }
   }
@@ -114,7 +155,7 @@ class _AddReportScreenState extends State<AddReportScreen> {
       setState(() {
         _stops = const [];
         _loadingStops = false;
-        _submitError = 'Impossible de charger les arrêts.';
+        _submitError = context.tr.stopsError;
       });
     }
   }
@@ -124,7 +165,7 @@ class _AddReportScreenState extends State<AddReportScreen> {
       _lineId = lineId;
       _stopId = null; // l'arrêt appartient à l'ancienne ligne
       _stops = const [];
-      _blockedSeconds = null;
+      _stopCountdown();
       _submitError = null;
     });
     if (lineId != null) _loadStops(lineId);
@@ -137,7 +178,7 @@ class _AddReportScreenState extends State<AddReportScreen> {
     // Verrou posé avant tout `await` : empêche les doubles soumissions.
     setState(() {
       _submitting = true;
-      _blockedSeconds = null;
+      _stopCountdown();
       _submitError = null;
     });
 
@@ -148,13 +189,8 @@ class _AddReportScreenState extends State<AddReportScreen> {
 
       if (!widget.antiSpam.canReport(lastReportAt, now: now)) {
         if (!mounted) return;
-        setState(() {
-          _blockedSeconds = widget.antiSpam.remainingSeconds(
-            lastReportAt,
-            now: now,
-          );
-          _submitting = false;
-        });
+        setState(() => _submitting = false);
+        _startCountdown(lastReportAt!, now);
         return;
       }
 
@@ -171,22 +207,22 @@ class _AddReportScreenState extends State<AddReportScreen> {
 
       HapticFeedback.lightImpact();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Signalement enregistré. Merci !')),
+        SnackBar(content: Text(context.tr.reportSaved)),
       );
       Navigator.of(context).pop(true);
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _submitting = false;
-        _submitError = 'Échec de l\'enregistrement. Veuillez réessayer.';
+        _submitError = context.tr.saveError;
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Nouveau signalement')),
+    return GradientScaffold(
+      appBar: AppBar(title: Text(context.tr.newReport)),
       body: SafeArea(child: _buildBody(context)),
     );
   }
@@ -206,7 +242,7 @@ class _AddReportScreenState extends State<AddReportScreen> {
               const SizedBox(height: 16),
               OutlinedButton(
                 onPressed: _loadLines,
-                child: const Text('Réessayer'),
+                child: Text(context.tr.retry),
               ),
             ],
           ),
@@ -219,91 +255,151 @@ class _AddReportScreenState extends State<AddReportScreen> {
     return Form(
       key: _formKey,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          Text(
-            'Où est le bus ? Aidez les autres étudiants en partageant '
-            'sa situation en temps réel.',
-            style: textTheme.bodyMedium,
-          ),
-          const SizedBox(height: 24),
-          DropdownButtonFormField<int>(
-            key: const ValueKey('line-field'),
-            initialValue: _lineId,
-            isExpanded: true,
-            decoration: _decoration('Ligne', Icons.route),
-            items: [
-              for (final line in _lines)
-                DropdownMenuItem(value: line.id, child: Text(line.name)),
-            ],
-            onChanged: _submitting ? null : _onLineChanged,
-            validator: (v) => v == null ? 'Choisissez une ligne' : null,
+          FadeSlideIn(
+            child: GlassCard(
+              child: Row(
+                children: [
+                  const BusLogoTile(size: 52),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      context.tr.formIntro,
+                      style: textTheme.bodyMedium,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
           const SizedBox(height: 16),
-          DropdownButtonFormField<int>(
-            // Nouvelle clé à chaque ligne : réinitialise le champ arrêt.
-            key: ValueKey('stop-field-$_lineId'),
-            initialValue: _stopId,
-            isExpanded: true,
-            decoration: _decoration(
-              'Arrêt',
-              Icons.location_on_outlined,
-              hint: _lineId == null
-                  ? 'Choisissez d\'abord une ligne'
-                  : _loadingStops
-                  ? 'Chargement…'
-                  : null,
+          FadeSlideIn(
+            index: 1,
+            child: GlassCard(
+              child: Column(
+                children: [
+                  DropdownButtonFormField<int>(
+                    key: const ValueKey('line-field'),
+                    initialValue: _lineId,
+                    isExpanded: true,
+                    decoration: _decoration(context.tr.line, Icons.route),
+                    items: [
+                      for (final line in _lines)
+                        DropdownMenuItem(
+                          value: line.id,
+                          child: Text(
+                            context.tr.lineName(line.name),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged: _submitting ? null : _onLineChanged,
+                    validator: (v) =>
+                        v == null ? context.tr.chooseLine : null,
+                  ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<int>(
+                    // Nouvelle clé à chaque ligne : réinitialise le champ arrêt.
+                    key: ValueKey('stop-field-$_lineId'),
+                    initialValue: _stopId,
+                    isExpanded: true,
+                    decoration: _decoration(
+                      context.tr.stop,
+                      Icons.location_on_outlined,
+                      hint: _lineId == null
+                          ? context.tr.chooseLineFirst
+                          : _loadingStops
+                          ? context.tr.loading
+                          : null,
+                    ),
+                    items: [
+                      for (final stop in _stops)
+                        DropdownMenuItem(
+                          value: stop.id,
+                          child: Text(context.tr.stopName(stop.name)),
+                        ),
+                    ],
+                    onChanged: (_submitting || _lineId == null || _loadingStops)
+                        ? null
+                        : (v) => setState(() => _stopId = v),
+                    validator: (v) =>
+                        v == null ? context.tr.chooseStop : null,
+                  ),
+                ],
+              ),
             ),
-            items: [
-              for (final stop in _stops)
-                DropdownMenuItem(value: stop.id, child: Text(stop.name)),
-            ],
-            onChanged: (_submitting || _lineId == null || _loadingStops)
-                ? null
-                : (v) => setState(() => _stopId = v),
-            validator: (v) => v == null ? 'Choisissez un arrêt' : null,
           ),
-          const SizedBox(height: 24),
-          _choiceField<ReportStatus>(
-            title: 'État du bus',
-            values: ReportStatus.values,
-            labelOf: (s) => s.label,
-            iconOf: (s) => _statusIcons[s],
-            initial: _status,
-            onSelected: (v) => _status = v,
-            errorText: 'Choisissez un état',
+          const SizedBox(height: 16),
+          FadeSlideIn(
+            index: 2,
+            child: GlassCard(
+              child: _choiceField<ReportStatus>(
+                title: context.tr.busState,
+                values: ReportStatus.values,
+                labelOf: (s) => context.tr.statusChip(s.label),
+                iconOf: (s) => _statusIcons[s],
+                initial: _status,
+                onSelected: (v) => _status = v,
+                errorText: context.tr.chooseState,
+              ),
+            ),
           ),
-          const SizedBox(height: 24),
-          _choiceField<int>(
-            title: 'Affluence',
-            values: _crowdLabels.keys.toList(),
-            labelOf: (v) => '$v · ${_crowdLabels[v]}',
-            initial: _crowd,
-            onSelected: (v) => _crowd = v,
-            errorText: 'Choisissez une affluence',
+          const SizedBox(height: 16),
+          FadeSlideIn(
+            index: 3,
+            child: GlassCard(
+              child: _choiceField<int>(
+                title: context.tr.crowd,
+                values: _crowdLevels,
+                labelOf: (v) => '$v · ${context.tr.crowdLabel(v)}',
+                initial: _crowd,
+                onSelected: (v) => _crowd = v,
+                errorText: context.tr.chooseCrowd,
+              ),
+            ),
           ),
           const SizedBox(height: 24),
           if (_blockedSeconds != null)
             _Banner(
               icon: Icons.timer_outlined,
-              message: 'Réessayez dans $_blockedSeconds '
-                  '${_blockedSeconds == 1 ? 'seconde' : 'secondes'}',
+              message: context.tr.retryIn(formatCountdown(_blockedSeconds!)),
             ),
           if (_submitError != null)
             _Banner(icon: Icons.error_outline, message: _submitError!),
-          FilledButton.icon(
-            onPressed: _submitting ? null : _submit,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
+          FadeSlideIn(
+            index: 4,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: _submitting
+                    ? null
+                    : [
+                        BoxShadow(
+                          color: AppColors.electric.withValues(alpha: 0.45),
+                          blurRadius: 22,
+                          offset: const Offset(0, 8),
+                        ),
+                      ],
+              ),
+              child: FilledButton.icon(
+                onPressed: _submitting ? null : _submit,
+                icon: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 220),
+                  child: _submitting
+                      ? const SizedBox(
+                          key: ValueKey('sending'),
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.send_rounded, key: ValueKey('send')),
+                ),
+                label: Text(context.tr.send),
+              ),
             ),
-            icon: _submitting
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.send),
-            label: const Text('Envoyer le signalement'),
           ),
         ],
       ),
@@ -315,7 +411,6 @@ class _AddReportScreenState extends State<AddReportScreen> {
       labelText: label,
       hintText: hint,
       prefixIcon: Icon(icon),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
     );
   }
 
@@ -347,7 +442,12 @@ class _AddReportScreenState extends State<AddReportScreen> {
                   ChoiceChip(
                     avatar: iconOf?.call(value) == null
                         ? null
-                        : Icon(iconOf!(value), size: 18),
+                        : Icon(
+                            iconOf!(value),
+                            size: 18,
+                            // Blanc sur la puce bleue sélectionnée.
+                            color: field.value == value ? Colors.white : null,
+                          ),
                     label: Text(labelOf(value)),
                     selected: field.value == value,
                     showCheckmark: iconOf == null,

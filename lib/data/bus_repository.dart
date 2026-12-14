@@ -1,3 +1,5 @@
+import 'package:sqflite/sqflite.dart';
+
 import '../models/bus_line.dart';
 import '../models/bus_stop.dart';
 import '../models/report.dart';
@@ -49,6 +51,35 @@ class BusRepository {
         where: 'line_id = ?', whereArgs: [lineId],
         orderBy: 'created_at DESC', limit: 1);
     return rows.isEmpty ? null : Report.fromMap(rows.first);
+  }
+
+  /// Identifiants des lignes marquées comme favorites.
+  Future<Set<int>> getFavoriteLineIds() async {
+    final db = await DbHelper.instance.database;
+    final rows = await db.query('favorites');
+    return {for (final row in rows) row['line_id'] as int};
+  }
+
+  /// Ajoute ou retire une ligne des favoris.
+  Future<void> setFavorite(int lineId, bool favorite) async {
+    final db = await DbHelper.instance.database;
+    if (favorite) {
+      await db.insert('favorites', {'line_id': lineId},
+          conflictAlgorithm: ConflictAlgorithm.ignore);
+    } else {
+      await db.delete('favorites', where: 'line_id = ?', whereArgs: [lineId]);
+    }
+  }
+
+  /// Nombre de signalements par état (`PASSAGE`, `RETARD`…).
+  Future<Map<String, int>> getStatusCounts() async {
+    final db = await DbHelper.instance.database;
+    final rows = await db.rawQuery(
+        'SELECT UPPER(status) AS status, COUNT(*) AS total '
+        'FROM reports GROUP BY UPPER(status)');
+    return {
+      for (final row in rows) row['status'] as String: row['total'] as int,
+    };
   }
 
   /// Enregistre un nouveau signalement et renvoie son id.
