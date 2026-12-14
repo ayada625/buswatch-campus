@@ -15,7 +15,7 @@ déduit l'heure d'arrivée estimée aux arrêts suivants.
 7. [Installation et exécution](#7-installation-et-exécution)
 8. [Tests et analyse statique](#8-tests-et-analyse-statique)
 9. [Générer l'APK release](#9-générer-lapk-release)
-10. [État d'avancement et limites connues](#10-état-davancement-et-limites-connues)
+10. [Limites connues et évolutions possibles](#10-limites-connues-et-évolutions-possibles)
 
 ---
 
@@ -38,13 +38,15 @@ la fréquence des signalements pour garder des données exploitables.
 | Fonctionnalité | Description |
 |---|---|
 | Consultation des lignes | Liste des lignes de bus, avec leurs arrêts dans l'ordre du trajet. |
-| Recherche | Recherche par nom de ligne **ou** par nom d'arrêt. |
+| Recherche | Un champ de recherche filtre la liste des lignes par numéro ou nom de ligne **et** par nom d'arrêt (insensible à la casse, sensible aux accents). |
 | Derniers signalements | Les signalements les plus récents sont affichés sur l'écran d'accueil. |
-| Détail d'une ligne | Parcours de la ligne avec le dernier arrêt où le bus a été signalé et les heures estimées (ETA) aux arrêts suivants. |
+| Détail d'une ligne | Parcours de la ligne avec le dernier arrêt où le bus a été signalé et les heures estimées (ETA) aux arrêts suivants. Un signalement de plus de **90 minutes** n'est plus pris en compte. |
 | Signalement | Formulaire : ligne, arrêt, état (`PASSAGE`, `COMPLET`, `RETARD`, `PANNE`) et affluence (1 faible, 2 moyenne, 3 élevée). |
 | Anti-spam | Un nouveau signalement sur la même ligne est refusé pendant 2 minutes. |
 | Calcul de l'ETA | Heures d'arrivée estimées, calculées en cumulant les durées entre arrêts. |
-| Stockage local | Les données sont conservées sur le téléphone dans une base SQLite. |
+| Menu et historique | Menu latéral (accueil, nouveau signalement, historique). L'historique liste tous les signalements enregistrés, regroupés par jour (Aujourd'hui, Hier, date) et filtrables par état. |
+| Design animé | Thème sombre bleu, cartes en verre dépoli, logos de bus, en-tête qui se réduit au défilement, apparition en cascade des listes, transitions de pages avec animation Hero, boutons réactifs au toucher. Les animations se coupent si l'option « réduire les animations » du téléphone est active. |
+| Stockage local | Les données sont conservées sur le téléphone dans une base SQLite, créée et remplie avec 4 lignes de Nador au premier lancement. |
 
 ## 3. Technologies
 
@@ -54,7 +56,7 @@ la fréquence des signalements pour garder des données exploitables.
 | **SQLite** | — | Base de données locale embarquée. |
 | **sqflite** | `^2.3.3` | Accès à SQLite depuis Flutter (Android, iOS, macOS). |
 | **path** | `^1.9.0` | Construction du chemin du fichier de base de données. |
-| **intl** | `0.20.3` | Dépendance déclarée pour le formatage des dates et heures. |
+| **intl** | `0.20.3` | Formatage des heures à l'écran (`DateFormat('HH:mm')`, par exemple « 08:16 » pour une ETA), dans `widgets/ui_utils.dart`. |
 | **material_ui** | `^1.1.0` | Composants d'interface (Material). |
 
 ## 4. Architecture
@@ -64,7 +66,9 @@ passent par le repository.
 
 ```
 lib/
-├── main.dart                  Point d'entrée, thème de l'application
+├── main.dart                  Point d'entrée : initialise SQLite et DemoSeeder, puis thème et HomeScreen
+├── theme/
+│   └── app_theme.dart         Palette (AppColors) et thème sombre global (AppTheme)
 ├── models/                    MODELS : objets métier
 │   ├── bus_line.dart            BusLine   (id, name)
 │   ├── bus_stop.dart            BusStop   (id, lineId, name, stopOrder, minsFromPrev)
@@ -72,19 +76,42 @@ lib/
 ├── data/                      DATA : persistance SQLite
 │   ├── db_helper.dart           Ouverture et création de la base buswatch.db
 │   ├── bus_repository.dart      Point d'accès unique aux données
-│   └── demo_seeder.dart         Données de démonstration (4 lignes de Nador)
+│   └── demo_seeder.dart         Données initiales : 4 lignes de Nador (5 à 6 arrêts chacune) + 2 signalements
 ├── services/                  SERVICES : règles métier, sans accès au stockage
 │   ├── anti_spam.dart           Règle des 2 minutes entre deux signalements
 │   └── eta_calculator.dart      Calcul des heures d'arrivée estimées
 ├── screens/                   UI : écrans et accès aux données du formulaire
-│   ├── home_screen.dart                     Accueil : recherche, lignes, derniers signalements
+│   ├── home_screen.dart                     Accueil : en-tête animé, recherche, lignes, derniers signalements
+│   ├── history_screen.dart                  Historique des signalements (par jour, filtre par état)
 │   ├── line_detail_screen.dart              Détail d'une ligne et ETA
 │   ├── add_report_screen.dart               Formulaire de signalement
 │   ├── report_form_gateway.dart             Contrat de données du formulaire + version en mémoire (tests)
 │   └── repository_report_form_gateway.dart  Implémentation branchée sur BusRepository
 └── widgets/                   UI : composants réutilisables
-    └── crowd_indicator, line_card, report_tile, status_badge, stop_timeline_tile
+    ├── line_card.dart           Carte d'une ligne (code, nom, nombre d'arrêts)
+    ├── report_tile.dart         Ligne d'un signalement récent
+    ├── status_badge.dart        Pastille d'état (PASSAGE, COMPLET, RETARD, PANNE)
+    ├── crowd_indicator.dart     Indicateur d'affluence (1 à 3)
+    ├── stop_timeline_tile.dart  Arrêt dans la frise du parcours (avec ETA)
+    ├── ui_utils.dart            Code et couleur d'une ligne, formatHm, relativeTime
+    ├── app_background.dart      Fond dégradé et GradientScaffold
+    ├── glass_card.dart          Carte en verre dépoli
+    ├── bus_mark.dart            Logo de bus dessiné en code et pastille BusLogoTile
+    ├── route_animation.dart     Bus animé le long d'un trajet (en-tête de l'accueil)
+    ├── glow_button.dart         Bouton lumineux (halo qui pulse)
+    ├── pressable.dart           Effet d'appui et retour haptique
+    ├── fade_slide_in.dart       Apparition en cascade des listes
+    ├── pulse.dart               Anneau pulsant (point « en direct », bus signalé)
+    ├── app_route.dart           Transition de page (fondu, glissement, zoom)
+    └── app_drawer.dart          Menu latéral
 ```
+
+### Données initiales
+
+`DemoSeeder.seedIfEmpty()` est appelé dans `main()` avant `runApp`. Il ne remplit la base que si
+elle est vide : 4 lignes (Gare — Centre-Ville — EST Nador, Selouane — Centre-Ville — FPN,
+Beni Ensar — Corniche — FPN, Cité Universitaire — EST Nador), avec 5 ou 6 arrêts par ligne et
+2 signalements de démonstration.
 
 ### Base de données
 
@@ -102,7 +129,7 @@ Fichier `buswatch.db` (version 1, clés étrangères activées), trois tables :
 | Méthode | Rôle |
 |---|---|
 | `getAllLines()` | Toutes les lignes. |
-| `searchLines(String query)` | Recherche par nom de ligne ou d'arrêt. |
+| `searchLines(String query)` | Lignes dont le nom **ou** dont un arrêt correspond à la requête (SQL `LIKE`). |
 | `getStopsByLine(int lineId)` | Arrêts d'une ligne, triés par `stop_order`. |
 | `getLatestReports({int limit = 5})` | Derniers signalements, du plus récent au plus ancien. |
 | `getLastReportForLine(int lineId)` | Dernier signalement d'une ligne (ETA et anti-spam). |
@@ -158,8 +185,11 @@ suivant).
 
 Cas limites : aucun ETA pour l'arrêt signalé ni pour les arrêts déjà dépassés ; résultat vide si la
 liste d'arrêts est vide ou si l'arrêt signalé n'y figure pas ; un arrêt sans identifiant n'apparaît
-pas dans le résultat, mais sa durée reste comptée. Côté interface, le détail d'une ligne ignore un
-signalement vieux de plus de 90 minutes (`kReportMaxAge`).
+pas dans le résultat, mais sa durée reste comptée.
+
+**Durée de validité.** Côté interface, le détail d'une ligne ignore un signalement vieux de plus
+de 90 minutes (`kReportMaxAge`, dans `line_detail_screen.dart`) : sans signalement récent, aucune
+ETA n'est affichée.
 
 ## 6. Répartition des responsabilités
 
@@ -167,9 +197,11 @@ Le projet est réalisé par un groupe de trois étudiants, chacun sur une branch
 
 | Membre | Branche | Responsabilités |
 |---|---|---|
-| **Membre 1** : interface | `feat/ui-home` | Thème et `main.dart`, écran d'accueil (recherche, lignes, derniers signalements), détail d'une ligne, widgets réutilisables (`line_card`, `report_tile`, `status_badge`, `crowd_indicator`, `stop_timeline_tile`). |
+| **Membre 1** : interface | `feat/ui-home` | Thème et `main.dart`, écran d'accueil (recherche, lignes, derniers signalements), détail d'une ligne, widgets réutilisables et `ui_utils.dart`. |
 | **Membre 2** : données | `feat/sqlite-data` | Modèles `BusLine`, `BusStop` et `Report`, `DbHelper` (schéma SQLite), `BusRepository`, `DemoSeeder` (données de Nador), dépendances `sqflite`, `path` et `intl`. |
 | **Membre 3** : signalement et ETA | `feat/report-eta` | Formulaire de signalement (`AddReportScreen` et son accès aux données), service `AntiSpam`, service `EtaCalculator`, tests unitaires et de widget associés. |
+
+L'intégration finale des trois parties a été faite sur les branches `fix/integration` et `fix/final-release`.
 
 ## 7. Installation et exécution
 
@@ -197,13 +229,17 @@ flutter emulators --launch <id>   # démarre un émulateur Android, si besoin
 flutter run -d <id_appareil>
 ```
 
+Au premier lancement, l'application crée la base `buswatch.db` et y insère les données initiales.
+Pour repartir d'une base vierge, effacer les données de l'application (par exemple
+`adb shell pm clear com.example.buswatch_campus`).
+
 > `sqflite` fonctionne sur Android, iOS et macOS. Les cibles Windows, Linux et web ne sont pas
 > prises en charge par la configuration actuelle (il faudrait ajouter `sqflite_common_ffi`).
 
 ## 8. Tests et analyse statique
 
 ```bash
-flutter analyze lib test    # analyse statique
+flutter analyze             # analyse statique
 flutter test                # tous les tests
 ```
 
@@ -214,6 +250,8 @@ flutter test test/anti_spam_test.dart
 flutter test test/eta_calculator_test.dart
 flutter test test/add_report_screen_test.dart
 flutter test test/repository_report_form_gateway_test.dart
+flutter test test/widget_test.dart
+flutter test test/home_history_screens_test.dart
 ```
 
 | Fichier de test | Contenu |
@@ -222,6 +260,8 @@ flutter test test/repository_report_form_gateway_test.dart
 | `eta_calculator_test.dart` | Exemple 08h10, dernier arrêt, liste vide, arrêt intermédiaire, minuit, arrêt inconnu, désordre, arrêt sans identifiant. |
 | `add_report_screen_test.dart` | Validation des champs, présélection de la ligne, réinitialisation de l'arrêt, envoi réussi, blocage anti-spam, double soumission. |
 | `repository_report_form_gateway_test.dart` | Conversion lignes et arrêts, `createdAt` pour l'anti-spam, insertion du `Report` (avec un faux repository, sans base SQLite). |
+| `widget_test.dart` | Code de ligne, `formatHm`, `relativeTime` et widget `LineCard`. |
+| `home_history_screens_test.dart` | Accueil (lignes, recherche par ligne et par arrêt, aucun résultat, menu vers l'historique) et historique (regroupement par jour, filtre par état), avec un faux repository et les animations réduites. |
 
 ## 9. Générer l'APK release
 
@@ -235,18 +275,16 @@ Le fichier est produit dans `build/app/outputs/flutter-apk/app-release.apk`.
 > modèle Flutter). Il convient pour des tests et une démonstration, pas pour une publication sur
 > le Play Store, qui demanderait une clé de signature dédiée.
 
-## 10. État d'avancement et limites connues
+## 10. Limites connues et évolutions possibles
 
 - **Données locales uniquement.** Les signalements sont stockés dans la base SQLite de chaque
-  téléphone. Il n'y a **pas de synchronisation en ligne** : une synchronisation (par exemple avec
-  Firebase) n'est **pas implémentée** et reste une piste d'évolution.
+  téléphone, sans synchronisation en ligne. Une synchronisation (par exemple avec Firebase) n'est
+  **pas implémentée** : elle n'est pas obligatoire pour ce projet et reste une piste d'évolution.
 - **Anti-spam local.** Il s'appuie sur la base du téléphone ; il ne peut pas empêcher un même
   utilisateur de signaler depuis un autre appareil.
-- **Initialisation de la base.** `DemoSeeder.seedIfEmpty()` doit être appelé au démarrage
-  (`WidgetsFlutterBinding.ensureInitialized()` puis le seeder, avant `runApp`) pour que la base
-  contienne les données de démonstration. `main.dart` ne le fait pas encore.
-- **Intégration en cours entre les branches.** Les écrans du Membre 1 s'appuient sur des
-  éléments qui ne sont pas encore tous présents dans le dépôt (par exemple `ui_deps.dart`,
-  `ui_utils.dart`, et des champs de `BusLine` tels que `code` ou `colorHex`).
-- **Test par défaut obsolète.** `test/widget_test.dart` est le test du compteur généré par
-  Flutter ; il ne correspond plus à l'application et doit être remplacé.
+- **Recherche sensible aux accents.** La recherche ignore la casse, mais « hopital » ne trouve pas
+  « Hôpital Hassani ».
+- **Plateformes.** Seuls Android, iOS et macOS sont pris en charge par `sqflite` (voir section 7).
+- **Couche SQLite non testée automatiquement.** `DbHelper`, `DemoSeeder` et `BusRepository` sont
+  vérifiés à la main sur l'émulateur ; les tests automatiques utilisent un faux repository.
+- **Signature de l'APK.** Clé de debug (voir section 9).

@@ -1,7 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_theme.dart';
+import 'bus_mark.dart';
+import 'pulse.dart';
+
 enum StopState { passed, current, upcoming, unknown }
 
+/// Un arrêt dans la frise du parcours d'une ligne.
 class StopTimelineTile extends StatelessWidget {
   final String name;
   final StopState state;
@@ -26,35 +31,39 @@ class StopTimelineTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final passed = state == StopState.passed;
     final current = state == StopState.current;
-    final lineC = passed ? Colors.grey.shade400 : color;
-    final dotC = passed ? Colors.grey.shade400 : (current ? const Color(0xFFE8852B) : color);
+    final dim = Colors.white.withValues(alpha: 0.30);
+    final lineC = passed ? dim : color.withValues(alpha: 0.9);
+    final dotC = passed ? dim : (current ? AppColors.amber : color);
 
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(
-            width: 48,
+            width: 52,
             child: Column(
               children: [
                 Expanded(
                   child: Container(width: 3, color: isFirst ? Colors.transparent : lineC),
                 ),
                 current
-                    ? Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(color: dotC, shape: BoxShape.circle),
-                  child: const Icon(Icons.directions_bus, size: 16, color: Colors.white),
-                )
+                    ? Pulse(
+                        color: AppColors.amber,
+                        size: 44,
+                        child: const BusLogoTile(size: 32, color: AppColors.amber),
+                      )
                     : Container(
-                  width: 18,
-                  height: 18,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: dotC, width: 4),
-                  ),
-                ),
+                        width: 20,
+                        height: 20,
+                        decoration: BoxDecoration(
+                          color: AppColors.navy,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: dotC, width: 4),
+                          boxShadow: passed
+                              ? null
+                              : [BoxShadow(color: dotC.withValues(alpha: 0.6), blurRadius: 10)],
+                        ),
+                      ),
                 Expanded(
                   child: Container(width: 3, color: isLast ? Colors.transparent : lineC),
                 ),
@@ -71,25 +80,38 @@ class StopTimelineTile extends StatelessWidget {
                     name,
                     style: TextStyle(
                       fontSize: 15,
-                      fontWeight: current ? FontWeight.bold : FontWeight.w500,
-                      color: passed ? Colors.grey : Colors.black87,
+                      fontWeight: current ? FontWeight.w800 : FontWeight.w600,
+                      color: passed ? AppColors.textLow : Colors.white,
                     ),
                   ),
                   if (subtitle != null)
-                    Text(subtitle!, style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                    Text(
+                      subtitle!,
+                      style: TextStyle(fontSize: 12, color: AppColors.textLow),
+                    ),
                 ],
               ),
             ),
           ),
           if (trailing != null)
             Padding(
-              padding: const EdgeInsets.only(right: 16),
+              padding: const EdgeInsets.only(right: 4),
               child: Center(
-                child: Text(
-                  trailing!,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: passed ? Colors.grey : (current ? dotC : Colors.black87),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: passed
+                        ? Colors.transparent
+                        : (current ? AppColors.amber : color).withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Text(
+                    trailing!,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                      color: passed ? AppColors.textLow : (current ? AppColors.amber : Colors.white),
+                    ),
                   ),
                 ),
               ),

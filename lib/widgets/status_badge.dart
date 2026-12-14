@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_theme.dart';
+
+/// Pastille d'état d'un bus : PASSAGE, RETARD, COMPLET ou PANNE.
 class StatusBadge extends StatelessWidget {
   final String status;
   const StatusBadge({super.key, required this.status});
@@ -7,13 +10,13 @@ class StatusBadge extends StatelessWidget {
   static Color colorFor(String s) {
     switch (s.toUpperCase()) {
       case 'PASSAGE':
-        return const Color(0xFF2E9E5B);
+        return AppColors.success;
       case 'RETARD':
-        return const Color(0xFFEF8A17);
+        return AppColors.warning;
       case 'COMPLET':
-        return const Color(0xFF5B5BD6);
+        return AppColors.violet;
       case 'PANNE':
-        return const Color(0xFFD63B3B);
+        return AppColors.danger;
       default:
         return Colors.grey;
     }
@@ -34,19 +37,41 @@ class StatusBadge extends StatelessWidget {
     }
   }
 
+  static IconData iconFor(String s) {
+    switch (s.toUpperCase()) {
+      case 'PASSAGE':
+        return Icons.directions_bus_filled_rounded;
+      case 'RETARD':
+        return Icons.schedule_rounded;
+      case 'COMPLET':
+        return Icons.groups_rounded;
+      case 'PANNE':
+        return Icons.build_rounded;
+      default:
+        return Icons.help_outline_rounded;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = colorFor(status);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: c.withValues(alpha: 0.13),
+        color: c.withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: c.withValues(alpha: 0.5)),
+        border: Border.all(color: c.withValues(alpha: 0.55)),
       ),
-      child: Text(
-        labelFor(status),
-        style: TextStyle(color: c, fontWeight: FontWeight.w700, fontSize: 12),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(iconFor(status), size: 13, color: c),
+          const SizedBox(width: 5),
+          Text(
+            labelFor(status),
+            style: TextStyle(color: c, fontWeight: FontWeight.w700, fontSize: 12),
+          ),
+        ],
       ),
     );
   }
