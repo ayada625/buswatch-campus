@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/report.dart';
+import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import 'bus_mark.dart';
 import 'crowd_indicator.dart';
@@ -68,7 +69,7 @@ class ReportTile extends StatelessWidget {
           const SizedBox(width: 8),
           Text(
             timeLabel ?? relativeTime(report.createdAt),
-            style: TextStyle(fontSize: 12, color: AppColors.textLow),
+            style: TextStyle(fontSize: 12, color: context.palette.textLow),
           ),
         ],
       ),

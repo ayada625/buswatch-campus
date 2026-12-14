@@ -2,17 +2,23 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/app_theme.dart';
+import '../theme/app_palette.dart';
 import 'bus_mark.dart';
 import 'fade_slide_in.dart';
 import 'pressable.dart';
 
 /// Menu latéral en verre dépoli : accueil, nouveau signalement, historique.
 class AppMenuDrawer extends StatelessWidget {
-  const AppMenuDrawer({super.key, required this.onReport, required this.onHistory});
+  const AppMenuDrawer({
+    super.key,
+    required this.onReport,
+    required this.onHistory,
+    required this.onStatistics,
+  });
 
   final VoidCallback onReport;
   final VoidCallback onHistory;
+  final VoidCallback onStatistics;
 
   void _then(BuildContext context, VoidCallback action) {
     Navigator.of(context).pop(); // ferme le menu
@@ -22,6 +28,7 @@ class AppMenuDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const radius = BorderRadius.horizontal(right: Radius.circular(32));
+    final palette = context.palette;
 
     return Drawer(
       backgroundColor: Colors.transparent,
@@ -37,12 +44,12 @@ class AppMenuDrawer extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  AppColors.navy.withValues(alpha: 0.94),
-                  AppColors.deep.withValues(alpha: 0.94),
+                  palette.background[0].withValues(alpha: 0.94),
+                  palette.background[1].withValues(alpha: 0.94),
                 ],
               ),
               border: Border(
-                right: BorderSide(color: AppColors.glassBorder),
+                right: BorderSide(color: palette.glassBorder),
               ),
             ),
             child: SafeArea(
@@ -72,7 +79,7 @@ class AppMenuDrawer extends StatelessWidget {
                                   'Signalez, suivez, arrivez à l\'heure.',
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: AppColors.textMid,
+                                    color: palette.textMid,
                                   ),
                                 ),
                               ],
@@ -106,10 +113,18 @@ class AppMenuDrawer extends StatelessWidget {
                         onTap: () => _then(context, onHistory),
                       ),
                     ),
+                    FadeSlideIn(
+                      index: 4,
+                      child: _MenuItem(
+                        icon: Icons.pie_chart_rounded,
+                        label: 'Statistiques',
+                        onTap: () => _then(context, onStatistics),
+                      ),
+                    ),
                     const Spacer(),
                     Text(
                       'Campus de Nador',
-                      style: TextStyle(fontSize: 12, color: AppColors.textLow),
+                      style: TextStyle(fontSize: 12, color: palette.textLow),
                     ),
                   ],
                 ),
@@ -138,13 +153,13 @@ class _MenuItem extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           decoration: BoxDecoration(
-            color: AppColors.glass,
+            color: context.palette.glass,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.glassBorder),
+            border: Border.all(color: context.palette.glassBorder),
           ),
           child: Row(
             children: [
-              Icon(icon, color: AppColors.sky),
+              Icon(icon, color: context.palette.accent),
               const SizedBox(width: 14),
               Expanded(
                 child: Text(
@@ -155,7 +170,7 @@ class _MenuItem extends StatelessWidget {
                   ),
                 ),
               ),
-              Icon(Icons.chevron_right_rounded, color: AppColors.textLow),
+              Icon(Icons.chevron_right_rounded, color: context.palette.textLow),
             ],
           ),
         ),

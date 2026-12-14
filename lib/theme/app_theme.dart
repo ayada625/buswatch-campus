@@ -1,4 +1,7 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'app_palette.dart';
 
 /// Palette de BusWatch Campus : bleu nuit, bleu électrique et verre dépoli.
 abstract final class AppColors {
@@ -12,37 +15,34 @@ abstract final class AppColors {
   static const Color warning = Color(0xFFFFA94D);
   static const Color danger = Color(0xFFFF6B6B);
   static const Color violet = Color(0xFF8B8BFF);
-
-  /// Fond des menus déroulants et du tiroir.
-  static const Color menu = Color(0xFF0A1C6B);
-
-  static Color get textMid => Colors.white.withValues(alpha: 0.78);
-  static Color get textLow => Colors.white.withValues(alpha: 0.56);
-  static Color get glass => Colors.white.withValues(alpha: 0.10);
-  static Color get glassBorder => Colors.white.withValues(alpha: 0.22);
 }
 
-/// Thème sombre global de l'application.
+/// Thèmes clair et sombre ; l'application suit le réglage du téléphone.
 abstract final class AppTheme {
-  static ThemeData dark() {
+  static ThemeData dark() => _build(Brightness.dark, AppPalette.dark);
+
+  static ThemeData light() => _build(Brightness.light, AppPalette.light);
+
+  static ThemeData _build(Brightness brightness, AppPalette p) {
+    final isDark = brightness == Brightness.dark;
     final scheme =
         ColorScheme.fromSeed(
           seedColor: AppColors.electric,
-          brightness: Brightness.dark,
+          brightness: brightness,
         ).copyWith(
           primary: AppColors.electric,
           onPrimary: Colors.white,
-          secondary: AppColors.sky,
-          surface: AppColors.deep,
-          onSurface: Colors.white,
-          error: AppColors.danger,
-          errorContainer: AppColors.danger.withValues(alpha: 0.22),
-          onErrorContainer: Colors.white,
+          secondary: p.accent,
+          surface: isDark ? AppColors.deep : p.menu,
+          onSurface: p.text,
+          error: p.danger,
+          errorContainer: p.danger.withValues(alpha: isDark ? 0.22 : 0.14),
+          onErrorContainer: p.text,
         );
 
     final base = ThemeData(
       useMaterial3: true,
-      brightness: Brightness.dark,
+      brightness: brightness,
       colorScheme: scheme,
     );
 
@@ -53,63 +53,60 @@ abstract final class AppTheme {
         );
 
     return base.copyWith(
-      scaffoldBackgroundColor: AppColors.navy,
-      canvasColor: AppColors.menu,
-      textTheme: base.textTheme.apply(
-        bodyColor: Colors.white,
-        displayColor: Colors.white,
-      ),
-      iconTheme: const IconThemeData(color: Colors.white),
-      dividerTheme: DividerThemeData(
-        color: Colors.white.withValues(alpha: 0.12),
-      ),
-      appBarTheme: const AppBarTheme(
+      extensions: [p],
+      scaffoldBackgroundColor: p.background.first,
+      canvasColor: p.menu,
+      textTheme: base.textTheme.apply(bodyColor: p.text, displayColor: p.text),
+      iconTheme: IconThemeData(color: p.text),
+      dividerTheme: DividerThemeData(color: p.text.withValues(alpha: 0.12)),
+      appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
-        foregroundColor: Colors.white,
+        foregroundColor: p.text,
+        // Barre d'état lisible dans les deux modes (fond transparent).
+        systemOverlayStyle:
+            (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+                .copyWith(statusBarColor: Colors.transparent),
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
         centerTitle: false,
         titleTextStyle: TextStyle(
-          color: Colors.white,
+          color: p.text,
           fontSize: 20,
           fontWeight: FontWeight.w700,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.glass,
-        labelStyle: TextStyle(color: AppColors.textMid),
-        hintStyle: TextStyle(color: AppColors.textLow),
-        prefixIconColor: AppColors.textMid,
-        suffixIconColor: AppColors.textMid,
+        fillColor: p.glass,
+        labelStyle: TextStyle(color: p.textMid),
+        hintStyle: TextStyle(color: p.textLow),
+        prefixIconColor: p.textMid,
+        suffixIconColor: p.textMid,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 16,
         ),
-        border: border(AppColors.glassBorder),
-        enabledBorder: border(AppColors.glassBorder),
-        disabledBorder: border(Colors.white.withValues(alpha: 0.10)),
-        focusedBorder: border(AppColors.sky, 1.6),
-        errorBorder: border(AppColors.danger),
-        focusedErrorBorder: border(AppColors.danger, 1.6),
-        errorStyle: const TextStyle(color: AppColors.danger),
+        border: border(p.glassBorder),
+        enabledBorder: border(p.glassBorder),
+        disabledBorder: border(p.text.withValues(alpha: 0.10)),
+        focusedBorder: border(p.accent, 1.6),
+        errorBorder: border(p.danger),
+        focusedErrorBorder: border(p.danger, 1.6),
+        errorStyle: TextStyle(color: p.danger),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: Colors.white.withValues(alpha: 0.10),
+        backgroundColor: p.glass,
         selectedColor: AppColors.electric,
-        disabledColor: Colors.white.withValues(alpha: 0.06),
-        side: BorderSide(color: AppColors.glassBorder),
-        labelStyle: const TextStyle(
-          color: Colors.white,
-          fontWeight: FontWeight.w600,
-        ),
+        disabledColor: p.text.withValues(alpha: 0.06),
+        side: BorderSide(color: p.glassBorder),
+        labelStyle: TextStyle(color: p.text, fontWeight: FontWeight.w600),
         secondaryLabelStyle: const TextStyle(
           color: Colors.white,
           fontWeight: FontWeight.w600,
         ),
         checkmarkColor: Colors.white,
-        iconTheme: const IconThemeData(color: Colors.white),
+        iconTheme: IconThemeData(color: p.text),
         shape: const StadiumBorder(),
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
       ),
@@ -117,8 +114,8 @@ abstract final class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.electric,
           foregroundColor: Colors.white,
-          disabledBackgroundColor: Colors.white.withValues(alpha: 0.14),
-          disabledForegroundColor: Colors.white.withValues(alpha: 0.5),
+          disabledBackgroundColor: p.text.withValues(alpha: 0.14),
+          disabledForegroundColor: p.text.withValues(alpha: 0.5),
           minimumSize: const Size.fromHeight(54),
           elevation: 0,
           shape: RoundedRectangleBorder(
@@ -129,13 +126,11 @@ abstract final class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.menu,
-        contentTextStyle: const TextStyle(color: Colors.white),
+        backgroundColor: p.menu,
+        contentTextStyle: TextStyle(color: p.text),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
-      progressIndicatorTheme: const ProgressIndicatorThemeData(
-        color: AppColors.sky,
-      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(color: p.accent),
     );
   }
 }

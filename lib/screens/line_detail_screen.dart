@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/bus_repository.dart';
@@ -5,6 +7,8 @@ import '../models/bus_line.dart';
 import '../models/bus_stop.dart';
 import '../models/report.dart';
 import '../services/eta_calculator.dart';
+import '../services/report_freshness.dart';
+import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_background.dart';
 import '../widgets/app_route.dart';
@@ -19,10 +23,6 @@ import '../widgets/stop_timeline_tile.dart';
 import '../widgets/ui_utils.dart';
 import 'add_report_screen.dart';
 
-/// Un signalement plus vieux que ça n'est plus considéré comme "récent".
-/// Mettre Duration(days: 365) pour désactiver (utile pour la démo).
-const Duration kReportMaxAge = Duration(minutes: 90);
-
 class _DetailData {
   final List<BusStop> stops;
   final Report? report;
@@ -32,20 +32,30 @@ class _DetailData {
 
 class LineDetailScreen extends StatefulWidget {
   final BusLine line;
-  const LineDetailScreen({super.key, required this.line});
+  final BusRepository? repository;
+  const LineDetailScreen({super.key, required this.line, this.repository});
 
   @override
   State<LineDetailScreen> createState() => _LineDetailScreenState();
 }
 
 class _LineDetailScreenState extends State<LineDetailScreen> {
-  final _repo = BusRepository();
+  late final BusRepository _repo = widget.repository ?? BusRepository();
   late Future<_DetailData> _future;
+
+  /// Recharge l'écran au moment où le signalement affiché expire.
+  Timer? _expiry;
 
   @override
   void initState() {
     super.initState();
     _future = _loadData();
+  }
+
+  @override
+  void dispose() {
+    _expiry?.cancel();
+    super.dispose();
   }
 
   Future<_DetailData> _loadData() async {
@@ -54,10 +64,16 @@ class _LineDetailScreenState extends State<LineDetailScreen> {
 
     var report = await _repo.getLastReportForLine(widget.line.id!);
     if (report != null) {
-      final tooOld =
-          DateTime.now().difference(report.createdAt) > kReportMaxAge;
       final unknownStop = !stops.any((s) => s.id == report!.stopId);
-      if (tooOld || unknownStop) report = null;
+      if (!isReportRecent(report) || unknownStop) report = null;
+    }
+
+    _expiry?.cancel();
+    if (report != null && mounted) {
+      final left = report.createdAt
+          .add(kReportMaxAge)
+          .difference(DateTime.now());
+      _expiry = Timer(left + const Duration(seconds: 1), _refresh);
     }
 
     final etas = report == null
@@ -114,7 +130,7 @@ class _LineDetailScreenState extends State<LineDetailScreen> {
                     widget.line.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: AppColors.textMid),
+                    style: TextStyle(fontSize: 12, color: context.palette.textMid),
                   ),
                 ],
               ),
@@ -138,10 +154,10 @@ class _LineDetailScreenState extends State<LineDetailScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.error_outline_rounded,
                     size: 48,
-                    color: AppColors.danger,
+                    color: context.palette.danger,
                   ),
                   const SizedBox(height: 8),
                   const Text('Erreur de chargement'),
@@ -164,8 +180,8 @@ class _LineDetailScreenState extends State<LineDetailScreen> {
 
           return RefreshIndicator(
             onRefresh: _refresh,
-            color: AppColors.sky,
-            backgroundColor: AppColors.menu,
+            color: context.palette.accent,
+            backgroundColor: context.palette.menu,
             child: ListView.builder(
               physics: const BouncingScrollPhysics(
                 parent: AlwaysScrollableScrollPhysics(),
@@ -252,7 +268,11 @@ class _NextBusCard extends StatelessWidget {
         margin: const EdgeInsets.fromLTRB(16, 8, 16, 12),
         child: Row(
           children: [
-            Icon(Icons.info_outline_rounded, color: AppColors.sky, size: 34),
+            Icon(
+              Icons.info_outline_rounded,
+              color: context.palette.accent,
+              size: 34,
+            ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
@@ -265,7 +285,7 @@ class _NextBusCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     'Soyez le premier à signaler un bus !',
-                    style: TextStyle(color: AppColors.textMid),
+                    style: TextStyle(color: context.palette.textMid),
                   ),
                 ],
               ),
@@ -290,14 +310,14 @@ class _NextBusCard extends StatelessWidget {
           Row(
             children: [
               Pulse(
-                color: AppColors.success,
+                color: context.palette.success,
                 size: 26,
                 child: Container(
                   width: 10,
                   height: 10,
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: AppColors.success,
+                    color: context.palette.success,
                   ),
                 ),
               ),
@@ -308,7 +328,7 @@ class _NextBusCard extends StatelessWidget {
                   fontSize: 11,
                   letterSpacing: 1.2,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.success,
+                  color: context.palette.success,
                 ),
               ),
             ],
@@ -321,7 +341,7 @@ class _NextBusCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             '${formatHm(r.createdAt)} • ${relativeTime(r.createdAt)}',
-            style: TextStyle(color: AppColors.textMid),
+            style: TextStyle(color: context.palette.textMid),
           ),
           const SizedBox(height: 12),
           Wrap(
@@ -361,7 +381,7 @@ class _NextBusCard extends StatelessWidget {
                       color: AppColors.electric.withValues(alpha: 0.30),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: AppColors.sky.withValues(alpha: 0.6),
+                        color: context.palette.accent.withValues(alpha: 0.6),
                       ),
                     ),
                     child: Text(
@@ -375,11 +395,11 @@ class _NextBusCard extends StatelessWidget {
               ],
             ),
           if (r.status.toUpperCase() == 'PANNE')
-            const Padding(
-              padding: EdgeInsets.only(top: 10),
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
               child: Text(
                 '⚠ Bus signalé en panne : les heures affichées sont indicatives.',
-                style: TextStyle(color: AppColors.danger),
+                style: TextStyle(color: context.palette.danger),
               ),
             ),
         ],

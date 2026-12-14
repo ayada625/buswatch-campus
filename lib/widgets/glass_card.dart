@@ -2,6 +2,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import 'pressable.dart';
 
@@ -53,12 +54,9 @@ class GlassCard extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [
-                  Colors.white.withValues(alpha: 0.20),
-                  Colors.white.withValues(alpha: 0.07),
-                ],
+                colors: [context.palette.cardTop, context.palette.cardBottom],
               ),
-              border: Border.all(color: AppColors.glassBorder),
+              border: Border.all(color: context.palette.glassBorder),
             ),
             child: child,
           ),

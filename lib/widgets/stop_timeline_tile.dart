@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import 'bus_mark.dart';
 import 'pulse.dart';
@@ -31,7 +32,8 @@ class StopTimelineTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final passed = state == StopState.passed;
     final current = state == StopState.current;
-    final dim = Colors.white.withValues(alpha: 0.30);
+    final palette = context.palette;
+    final dim = palette.text.withValues(alpha: 0.30);
     final lineC = passed ? dim : color.withValues(alpha: 0.9);
     final dotC = passed ? dim : (current ? AppColors.amber : color);
 
@@ -56,7 +58,7 @@ class StopTimelineTile extends StatelessWidget {
                         width: 20,
                         height: 20,
                         decoration: BoxDecoration(
-                          color: AppColors.navy,
+                          color: palette.background[1],
                           shape: BoxShape.circle,
                           border: Border.all(color: dotC, width: 4),
                           boxShadow: passed
@@ -81,13 +83,13 @@ class StopTimelineTile extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: current ? FontWeight.w800 : FontWeight.w600,
-                      color: passed ? AppColors.textLow : Colors.white,
+                      color: passed ? palette.textLow : palette.text,
                     ),
                   ),
                   if (subtitle != null)
                     Text(
                       subtitle!,
-                      style: TextStyle(fontSize: 12, color: AppColors.textLow),
+                      style: TextStyle(fontSize: 12, color: palette.textLow),
                     ),
                 ],
               ),
@@ -110,7 +112,9 @@ class StopTimelineTile extends StatelessWidget {
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 13,
-                      color: passed ? AppColors.textLow : (current ? AppColors.amber : Colors.white),
+                      color: passed
+                          ? palette.textLow
+                          : (current ? palette.amber : palette.text),
                     ),
                   ),
                 ),

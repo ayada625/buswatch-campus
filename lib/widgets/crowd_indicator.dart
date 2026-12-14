@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/app_theme.dart';
+import '../theme/app_palette.dart';
 
 /// Indicateur d'affluence (1 à 3) : trois barres qui se remplissent avec une
 /// petite animation, suivies du libellé.
@@ -10,19 +10,21 @@ class CrowdIndicator extends StatelessWidget {
 
   static const _labels = {1: 'Faible', 2: 'Moyenne', 3: 'Élevée'};
 
-  Color get _color {
+  Color _colorIn(AppPalette palette) {
     switch (level) {
       case 1:
-        return AppColors.success;
+        return palette.success;
       case 2:
-        return AppColors.warning;
+        return palette.warning;
       default:
-        return AppColors.danger;
+        return palette.danger;
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+    final color = _colorIn(palette);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: const Duration(milliseconds: 600),
@@ -37,14 +39,14 @@ class CrowdIndicator extends StatelessWidget {
               height: (8.0 + i * 3) * grow.clamp(0.0, 1.2),
               margin: const EdgeInsets.only(right: 2),
               decoration: BoxDecoration(
-                color: i <= level ? _color : Colors.white.withValues(alpha: 0.22),
+                color: i <= level ? color : palette.text.withValues(alpha: 0.22),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
           const SizedBox(width: 4),
           Text(
             _labels[level] ?? '?',
-            style: TextStyle(fontSize: 12, color: _color, fontWeight: FontWeight.w600),
+            style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.w600),
           ),
         ],
       ),

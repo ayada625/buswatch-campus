@@ -34,6 +34,10 @@ Color lineColor(String? hex) {
 /// Heure au format 08:16.
 String formatHm(DateTime t) => DateFormat('HH:mm').format(t);
 
+/// Durée d'un compte à rebours : 102 secondes -> "1:42".
+String formatCountdown(int seconds) =>
+    '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+
 /// Temps écoulé en texte : "à l'instant", "il y a 5 min", "il y a 2 h"...
 String relativeTime(DateTime t, {DateTime? now}) {
   final diff = (now ?? DateTime.now()).difference(t);

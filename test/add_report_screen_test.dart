@@ -32,6 +32,7 @@ Future<void> _pumpForm(
   _FakeGateway gateway, {
   int? lineId,
   void Function(Object?)? onResult,
+  DateTime Function()? clock,
 }) async {
   tester.view.physicalSize = const Size(800, 2000);
   tester.view.devicePixelRatio = 2.0;
@@ -49,7 +50,7 @@ Future<void> _pumpForm(
                     builder: (_) => AddReportScreen(
                       gateway: gateway,
                       lineId: lineId,
-                      clock: () => _now,
+                      clock: clock ?? () => _now,
                     ),
                   ),
                 );
@@ -150,7 +151,7 @@ void main() {
     expect(find.text('Signalement enregistré. Merci !'), findsOneWidget);
   });
 
-  testWidgets('anti-spam : « Réessayez dans X secondes » et rien envoyé',
+  testWidgets('anti-spam : « Réessayez dans 1:30 » et rien envoyé',
       (tester) async {
     final gateway = _FakeGateway(
       lastReport: _now.subtract(const Duration(seconds: 30)),
@@ -162,10 +163,33 @@ void main() {
     await tester.tap(_submitButton);
     await tester.pumpAndSettle();
 
-    expect(find.text('Réessayez dans 90 secondes'), findsOneWidget);
+    expect(find.text('Réessayez dans 1:30'), findsOneWidget);
     expect(gateway.addCalls, 0);
     expect(result, isNull); // l'écran reste ouvert
     expect(find.text('Envoyer le signalement'), findsOneWidget);
+  });
+
+  testWidgets('anti-spam : le compte à rebours avance puis disparaît',
+      (tester) async {
+    var now = _now;
+    final gateway = _FakeGateway(
+      lastReport: _now.subtract(const Duration(seconds: 18)),
+    );
+    await _pumpForm(tester, gateway, clock: () => now);
+
+    await _fillForm(tester);
+    await tester.tap(_submitButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Réessayez dans 1:42'), findsOneWidget);
+
+    now = now.add(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Réessayez dans 1:41'), findsOneWidget);
+
+    now = now.add(const Duration(seconds: 101));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('Réessayez'), findsNothing);
+    expect(gateway.addCalls, 0);
   });
 
   testWidgets('double soumission : un seul enregistrement', (tester) async {

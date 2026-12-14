@@ -20,7 +20,10 @@ class BusWatchApp extends StatelessWidget {
     return MaterialApp(
       title: 'BusWatch Campus',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.dark(),
+      // Clair ou sombre selon le réglage du téléphone.
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      themeMode: ThemeMode.system,
       home: const HomeScreen(),
     );
   }
