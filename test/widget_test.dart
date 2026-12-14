@@ -1,30 +1,39 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:buswatch_campus/main.dart';
+import 'package:buswatch_campus/models/bus_line.dart';
+import 'package:buswatch_campus/widgets/line_card.dart';
+import 'package:buswatch_campus/widgets/ui_utils.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  test('code de ligne extrait du nom', () {
+    expect(BusLine(id: 1, name: 'Ligne 1 : Gare — EST Nador').code, '1');
+    expect(BusLine(id: 7, name: 'Navette campus').code, '7');
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  test('formatHm et relativeTime', () {
+    final now = DateTime(2026, 12, 14, 8, 30);
+    expect(formatHm(DateTime(2026, 12, 14, 8, 5)), '08:05');
+    expect(relativeTime(now, now: now), "à l'instant");
+    expect(relativeTime(now.subtract(const Duration(minutes: 5)), now: now),
+        'il y a 5 min');
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  testWidgets('LineCard affiche le code et le nom de la ligne', (tester) async {
+    var tapped = false;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: LineCard(
+          line: BusLine(id: 2, name: 'Ligne 2 : Selouane — FPN'),
+          stopCount: 6,
+          onTap: () => tapped = true,
+        ),
+      ),
+    ));
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('Ligne 2 : Selouane — FPN'), findsOneWidget);
+    expect(find.text('6 arrêts'), findsOneWidget);
+    await tester.tap(find.byType(LineCard));
+    expect(tapped, isTrue);
   });
 }
