@@ -1,7 +1,12 @@
-import 'package:flutter/material.dart';
-import '../ui_deps.dart';
+import 'package:material_ui/material_ui.dart';
+import '../data/bus_repository.dart';
+import '../models/bus_line.dart';
+import '../models/bus_stop.dart';
+import '../models/report.dart';
 import '../widgets/line_card.dart';
 import '../widgets/report_tile.dart';
+import '../widgets/ui_utils.dart';
+import 'add_report_screen.dart';
 import 'line_detail_screen.dart';
 
 class _HomeData {
@@ -40,7 +45,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final lines = await _repo.searchLines('');
     final stops = <int, List<BusStop>>{};
     for (final l in lines) {
-      stops[l.id] = await _repo.getStopsByLine(l.id);
+      stops[l.id!] = await _repo.getStopsByLine(l.id!);
     }
     final reports = await _repo.getLatestReports(limit: 5);
     return _HomeData(lines, stops, reports);

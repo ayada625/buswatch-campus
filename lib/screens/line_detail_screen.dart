@@ -1,9 +1,14 @@
-import 'package:flutter/material.dart';
-import '../ui_deps.dart';
+import 'package:material_ui/material_ui.dart';
+import '../data/bus_repository.dart';
+import '../models/bus_line.dart';
+import '../models/bus_stop.dart';
+import '../models/report.dart';
+import '../services/eta_calculator.dart';
 import '../widgets/crowd_indicator.dart';
 import '../widgets/status_badge.dart';
 import '../widgets/stop_timeline_tile.dart';
 import '../widgets/ui_utils.dart';
+import 'add_report_screen.dart';
 
 /// Un signalement plus vieux que ça n'est plus considéré comme "récent".
 /// Mettre Duration(days: 365) pour désactiver (utile pour la démo).
@@ -35,10 +40,10 @@ class _LineDetailScreenState extends State<LineDetailScreen> {
   }
 
   Future<_DetailData> _loadData() async {
-    final stops = [...await _repo.getStopsByLine(widget.line.id)]
+    final stops = [...await _repo.getStopsByLine(widget.line.id!)]
       ..sort((a, b) => a.stopOrder.compareTo(b.stopOrder));
 
-    var report = await _repo.getLastReportForLine(widget.line.id);
+    var report = await _repo.getLastReportForLine(widget.line.id!);
     if (report != null) {
       final tooOld = DateTime.now().difference(report.createdAt) > kReportMaxAge;
       final unknownStop = !stops.any((s) => s.id == report!.stopId);
