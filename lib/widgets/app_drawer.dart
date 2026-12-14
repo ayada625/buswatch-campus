@@ -2,6 +2,8 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_strings.dart';
+import '../l10n/locale_controller.dart';
 import '../theme/app_palette.dart';
 import 'bus_mark.dart';
 import 'fade_slide_in.dart';
@@ -14,11 +16,13 @@ class AppMenuDrawer extends StatelessWidget {
     required this.onReport,
     required this.onHistory,
     required this.onStatistics,
+    required this.onMap,
   });
 
   final VoidCallback onReport;
   final VoidCallback onHistory;
   final VoidCallback onStatistics;
+  final VoidCallback onMap;
 
   void _then(BuildContext context, VoidCallback action) {
     Navigator.of(context).pop(); // ferme le menu
@@ -27,7 +31,9 @@ class AppMenuDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const radius = BorderRadius.horizontal(right: Radius.circular(32));
+    const radius = BorderRadiusDirectional.horizontal(
+      end: Radius.circular(32),
+    );
     final palette = context.palette;
 
     return Drawer(
@@ -48,8 +54,8 @@ class AppMenuDrawer extends StatelessWidget {
                   palette.background[1].withValues(alpha: 0.94),
                 ],
               ),
-              border: Border(
-                right: BorderSide(color: palette.glassBorder),
+              border: BorderDirectional(
+                end: BorderSide(color: palette.glassBorder),
               ),
             ),
             child: SafeArea(
@@ -76,7 +82,7 @@ class AppMenuDrawer extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  'Signalez, suivez, arrivez à l\'heure.',
+                                  context.tr.menuTagline,
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: palette.textMid,
@@ -88,42 +94,60 @@ class AppMenuDrawer extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 32),
-                    FadeSlideIn(
-                      index: 1,
-                      child: _MenuItem(
-                        icon: Icons.home_rounded,
-                        label: 'Accueil',
-                        onTap: () => Navigator.of(context).pop(),
+                    const SizedBox(height: 28),
+                    // Défile si l'écran est petit.
+                    Expanded(
+                      child: ListView(
+                        padding: EdgeInsets.zero,
+                        children: [
+                          FadeSlideIn(
+                            index: 1,
+                            child: _MenuItem(
+                              icon: Icons.home_rounded,
+                              label: context.tr.home,
+                              onTap: () => Navigator.of(context).pop(),
+                            ),
+                          ),
+                          FadeSlideIn(
+                            index: 2,
+                            child: _MenuItem(
+                              icon: Icons.add_location_alt_rounded,
+                              label: context.tr.reportBus,
+                              onTap: () => _then(context, onReport),
+                            ),
+                          ),
+                          FadeSlideIn(
+                            index: 3,
+                            child: _MenuItem(
+                              icon: Icons.map_rounded,
+                              label: context.tr.map,
+                              onTap: () => _then(context, onMap),
+                            ),
+                          ),
+                          FadeSlideIn(
+                            index: 4,
+                            child: _MenuItem(
+                              icon: Icons.history_rounded,
+                              label: context.tr.historyMenu,
+                              onTap: () => _then(context, onHistory),
+                            ),
+                          ),
+                          FadeSlideIn(
+                            index: 5,
+                            child: _MenuItem(
+                              icon: Icons.pie_chart_rounded,
+                              label: context.tr.statistics,
+                              onTap: () => _then(context, onStatistics),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          const FadeSlideIn(index: 6, child: _LanguageSwitch()),
+                        ],
                       ),
                     ),
-                    FadeSlideIn(
-                      index: 2,
-                      child: _MenuItem(
-                        icon: Icons.add_location_alt_rounded,
-                        label: 'Signaler un bus',
-                        onTap: () => _then(context, onReport),
-                      ),
-                    ),
-                    FadeSlideIn(
-                      index: 3,
-                      child: _MenuItem(
-                        icon: Icons.history_rounded,
-                        label: 'Historique des signalements',
-                        onTap: () => _then(context, onHistory),
-                      ),
-                    ),
-                    FadeSlideIn(
-                      index: 4,
-                      child: _MenuItem(
-                        icon: Icons.pie_chart_rounded,
-                        label: 'Statistiques',
-                        onTap: () => _then(context, onStatistics),
-                      ),
-                    ),
-                    const Spacer(),
+                    const SizedBox(height: 12),
                     Text(
-                      'Campus de Nador',
+                      context.tr.campus,
                       style: TextStyle(fontSize: 12, color: palette.textLow),
                     ),
                   ],
@@ -133,6 +157,44 @@ class AppMenuDrawer extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Choix de la langue : français ou arabe.
+class _LanguageSwitch extends StatelessWidget {
+  const _LanguageSwitch();
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = LocaleScope.maybeOf(context);
+    final current = Localizations.maybeLocaleOf(context)?.languageCode ?? 'fr';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          context.tr.language,
+          style: TextStyle(fontSize: 13, color: context.palette.textMid),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          children: [
+            // Chaque langue est écrite dans sa propre écriture.
+            for (final (code, label) in const [
+              ('fr', 'Français'),
+              ('ar', 'العربية'),
+            ])
+              ChoiceChip(
+                label: Text(label),
+                selected: current == code,
+                showCheckmark: false,
+                onSelected: (_) => controller?.select(code),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }

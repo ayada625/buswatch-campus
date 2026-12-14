@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_strings.dart';
 import '../models/report.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
@@ -48,7 +49,7 @@ class ReportTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '$lineCode • $stopName',
+                  '$lineCode • ${context.tr.stopName(stopName)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
@@ -68,7 +69,7 @@ class ReportTile extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Text(
-            timeLabel ?? relativeTime(report.createdAt),
+            timeLabel ?? relativeTime(report.createdAt, strings: context.tr),
             style: TextStyle(fontSize: 12, color: context.palette.textLow),
           ),
         ],

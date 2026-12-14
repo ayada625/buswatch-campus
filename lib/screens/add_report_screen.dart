@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_strings.dart';
 import '../services/anti_spam.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ui_utils.dart';
@@ -43,7 +44,7 @@ class AddReportScreen extends StatefulWidget {
 }
 
 class _AddReportScreenState extends State<AddReportScreen> {
-  static const _crowdLabels = {1: 'Faible', 2: 'Moyenne', 3: 'Élevée'};
+  static const _crowdLevels = [1, 2, 3];
 
   static const _statusIcons = {
     ReportStatus.passage: Icons.directions_bus,
@@ -134,7 +135,7 @@ class _AddReportScreenState extends State<AddReportScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _loadError = 'Impossible de charger les lignes.';
+        _loadError = context.tr.linesError;
       });
     }
   }
@@ -154,7 +155,7 @@ class _AddReportScreenState extends State<AddReportScreen> {
       setState(() {
         _stops = const [];
         _loadingStops = false;
-        _submitError = 'Impossible de charger les arrêts.';
+        _submitError = context.tr.stopsError;
       });
     }
   }
@@ -206,14 +207,14 @@ class _AddReportScreenState extends State<AddReportScreen> {
 
       HapticFeedback.lightImpact();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Signalement enregistré. Merci !')),
+        SnackBar(content: Text(context.tr.reportSaved)),
       );
       Navigator.of(context).pop(true);
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _submitting = false;
-        _submitError = 'Échec de l\'enregistrement. Veuillez réessayer.';
+        _submitError = context.tr.saveError;
       });
     }
   }
@@ -221,7 +222,7 @@ class _AddReportScreenState extends State<AddReportScreen> {
   @override
   Widget build(BuildContext context) {
     return GradientScaffold(
-      appBar: AppBar(title: const Text('Nouveau signalement')),
+      appBar: AppBar(title: Text(context.tr.newReport)),
       body: SafeArea(child: _buildBody(context)),
     );
   }
@@ -241,7 +242,7 @@ class _AddReportScreenState extends State<AddReportScreen> {
               const SizedBox(height: 16),
               OutlinedButton(
                 onPressed: _loadLines,
-                child: const Text('Réessayer'),
+                child: Text(context.tr.retry),
               ),
             ],
           ),
@@ -265,8 +266,7 @@ class _AddReportScreenState extends State<AddReportScreen> {
                   const SizedBox(width: 14),
                   Expanded(
                     child: Text(
-                      'Où est le bus ? Aidez les autres étudiants en partageant '
-                      'sa situation en temps réel.',
+                      context.tr.formIntro,
                       style: textTheme.bodyMedium,
                     ),
                   ),
@@ -284,16 +284,21 @@ class _AddReportScreenState extends State<AddReportScreen> {
                     key: const ValueKey('line-field'),
                     initialValue: _lineId,
                     isExpanded: true,
-                    decoration: _decoration('Ligne', Icons.route),
+                    decoration: _decoration(context.tr.line, Icons.route),
                     items: [
                       for (final line in _lines)
                         DropdownMenuItem(
                           value: line.id,
-                          child: Text(line.name),
+                          child: Text(
+                            context.tr.lineName(line.name),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                     ],
                     onChanged: _submitting ? null : _onLineChanged,
-                    validator: (v) => v == null ? 'Choisissez une ligne' : null,
+                    validator: (v) =>
+                        v == null ? context.tr.chooseLine : null,
                   ),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<int>(
@@ -302,25 +307,26 @@ class _AddReportScreenState extends State<AddReportScreen> {
                     initialValue: _stopId,
                     isExpanded: true,
                     decoration: _decoration(
-                      'Arrêt',
+                      context.tr.stop,
                       Icons.location_on_outlined,
                       hint: _lineId == null
-                          ? 'Choisissez d\'abord une ligne'
+                          ? context.tr.chooseLineFirst
                           : _loadingStops
-                          ? 'Chargement…'
+                          ? context.tr.loading
                           : null,
                     ),
                     items: [
                       for (final stop in _stops)
                         DropdownMenuItem(
                           value: stop.id,
-                          child: Text(stop.name),
+                          child: Text(context.tr.stopName(stop.name)),
                         ),
                     ],
                     onChanged: (_submitting || _lineId == null || _loadingStops)
                         ? null
                         : (v) => setState(() => _stopId = v),
-                    validator: (v) => v == null ? 'Choisissez un arrêt' : null,
+                    validator: (v) =>
+                        v == null ? context.tr.chooseStop : null,
                   ),
                 ],
               ),
@@ -331,13 +337,13 @@ class _AddReportScreenState extends State<AddReportScreen> {
             index: 2,
             child: GlassCard(
               child: _choiceField<ReportStatus>(
-                title: 'État du bus',
+                title: context.tr.busState,
                 values: ReportStatus.values,
-                labelOf: (s) => s.label,
+                labelOf: (s) => context.tr.statusChip(s.label),
                 iconOf: (s) => _statusIcons[s],
                 initial: _status,
                 onSelected: (v) => _status = v,
-                errorText: 'Choisissez un état',
+                errorText: context.tr.chooseState,
               ),
             ),
           ),
@@ -346,12 +352,12 @@ class _AddReportScreenState extends State<AddReportScreen> {
             index: 3,
             child: GlassCard(
               child: _choiceField<int>(
-                title: 'Affluence',
-                values: _crowdLabels.keys.toList(),
-                labelOf: (v) => '$v · ${_crowdLabels[v]}',
+                title: context.tr.crowd,
+                values: _crowdLevels,
+                labelOf: (v) => '$v · ${context.tr.crowdLabel(v)}',
                 initial: _crowd,
                 onSelected: (v) => _crowd = v,
-                errorText: 'Choisissez une affluence',
+                errorText: context.tr.chooseCrowd,
               ),
             ),
           ),
@@ -359,7 +365,7 @@ class _AddReportScreenState extends State<AddReportScreen> {
           if (_blockedSeconds != null)
             _Banner(
               icon: Icons.timer_outlined,
-              message: 'Réessayez dans ${formatCountdown(_blockedSeconds!)}',
+              message: context.tr.retryIn(formatCountdown(_blockedSeconds!)),
             ),
           if (_submitError != null)
             _Banner(icon: Icons.error_outline, message: _submitError!),
@@ -391,7 +397,7 @@ class _AddReportScreenState extends State<AddReportScreen> {
                         )
                       : const Icon(Icons.send_rounded, key: ValueKey('send')),
                 ),
-                label: const Text('Envoyer le signalement'),
+                label: Text(context.tr.send),
               ),
             ),
           ),

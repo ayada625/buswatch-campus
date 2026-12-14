@@ -48,6 +48,8 @@ la fréquence des signalements pour garder des données exploitables.
 | Menu et historique | Menu latéral (accueil, nouveau signalement, historique, statistiques). L'historique liste tous les signalements enregistrés, regroupés par jour (Aujourd'hui, Hier, date) et filtrables par état. |
 | Statistiques | Camembert des états de tous les signalements enregistrés, avec nombres et pourcentages (`fl_chart`). |
 | Actualisation | Tirer vers le bas recharge l'accueil, le détail d'une ligne, l'historique et les statistiques. |
+| Français et arabe | Choix de la langue dans le menu latéral, mémorisé sur le téléphone ; l'arabe s'affiche de droite à gauche. |
+| Carte | Arrêts et itinéraire d'une ligne sur Google Maps (voir « Clé Google Maps »). |
 | Mode clair et sombre | L'application suit le réglage du téléphone. |
 | Icône | Icône de bus propre à l'application (`flutter_launcher_icons`). |
 | Design animé | Thème bleu, cartes en verre dépoli, logos de bus, en-tête qui se réduit au défilement, apparition en cascade des listes, transitions de pages avec animation Hero, boutons réactifs au toucher. Les animations se coupent si l'option « réduire les animations » du téléphone est active. |
@@ -63,6 +65,9 @@ la fréquence des signalements pour garder des données exploitables.
 | **path** | `^1.9.0` | Construction du chemin du fichier de base de données. |
 | **intl** | `0.20.3` | Formatage des heures à l'écran (`DateFormat('HH:mm')`, par exemple « 08:16 » pour une ETA), dans `widgets/ui_utils.dart`. |
 | **material_ui** | `^1.1.0` | Composants d'interface (Material). |
+| **google_maps_flutter** | `^2.20.1` | Carte intégrée. |
+| **url_launcher** | `^6.3.3` | Ouverture des arrêts dans Google Maps. |
+| **shared_preferences** | `^2.5.6` | Mémorisation de la langue. |
 | **fl_chart** | `^1.3.2` | Camembert de l'écran Statistiques. |
 | **flutter_launcher_icons** | `^0.14.4` (développement) | Génération de l'icône Android. |
 
@@ -74,6 +79,9 @@ passent par le repository.
 ```
 lib/
 ├── main.dart                  Point d'entrée : initialise SQLite et DemoSeeder, puis thème et HomeScreen
+├── l10n/
+│   ├── app_strings.dart       Textes français et arabes (context.tr)
+│   └── locale_controller.dart Langue choisie
 ├── theme/
 │   ├── app_theme.dart         Thèmes clair et sombre (AppTheme) et couleurs communes
 │   └── app_palette.dart       Couleurs propres à chaque mode (context.palette)
@@ -84,6 +92,7 @@ lib/
 ├── data/                      DATA : persistance SQLite
 │   ├── db_helper.dart           Ouverture et création de la base buswatch.db
 │   ├── bus_repository.dart      Point d'accès unique aux données
+│   ├── stop_locations.dart      Coordonnées des arrêts et liens Google Maps
 │   └── demo_seeder.dart         Données initiales : 4 lignes de Nador (5 à 6 arrêts chacune) + 2 signalements
 ├── services/                  SERVICES : règles métier, sans accès au stockage
 │   ├── anti_spam.dart           Règle des 2 minutes entre deux signalements
@@ -93,6 +102,7 @@ lib/
 │   ├── home_screen.dart                     Accueil : en-tête animé, recherche, lignes, derniers signalements
 │   ├── history_screen.dart                  Historique des signalements (par jour, filtre par état)
 │   ├── statistics_screen.dart               Camembert des états
+│   ├── map_screen.dart                      Carte d'une ligne
 │   ├── line_detail_screen.dart              Détail d'une ligne et ETA
 │   ├── add_report_screen.dart               Formulaire de signalement
 │   ├── report_form_gateway.dart             Contrat de données du formulaire + version en mémoire (tests)
@@ -250,6 +260,27 @@ Pour repartir d'une base vierge, effacer les données de l'application (par exem
 > `sqflite` fonctionne sur Android, iOS et macOS. Les cibles Windows, Linux et web ne sont pas
 > prises en charge par la configuration actuelle (il faudrait ajouter `sqflite_common_ffi`).
 
+### Clé Google Maps
+
+Sans clé, l'écran Carte liste les arrêts et les ouvre dans l'application Google Maps. Pour
+afficher la carte dans BusWatch :
+
+1. Sur [Google Cloud Console](https://console.cloud.google.com/), créer un projet, activer la
+   facturation, puis l'API **Maps SDK for Android**.
+2. Créer une clé API et la restreindre à l'application Android
+   (`com.example.buswatch_campus` et l'empreinte SHA-1 de la clé de signature).
+3. Ajouter dans `android/local.properties` (ignoré par Git) :
+
+   ```properties
+   MAPS_API_KEY=votre_cle
+   ```
+
+4. Relancer `flutter run`.
+
+Les coordonnées des arrêts (`lib/data/stop_locations.dart`) viennent d'OpenStreetMap
+(© contributeurs OpenStreetMap). Plusieurs sont approximatives et quatre arrêts n'en ont pas :
+à vérifier et compléter.
+
 ## 8. Tests et analyse statique
 
 ```bash
@@ -275,7 +306,7 @@ flutter test test/home_history_screens_test.dart
 | `add_report_screen_test.dart` | Validation des champs, présélection de la ligne, réinitialisation de l'arrêt, envoi réussi, blocage anti-spam et compte à rebours, double soumission. |
 | `repository_report_form_gateway_test.dart` | Conversion lignes et arrêts, `createdAt` pour l'anti-spam, insertion du `Report` (avec un faux repository, sans base SQLite). |
 | `widget_test.dart` | Code de ligne, `formatHm`, `relativeTime`, format du compte à rebours, expiration et widget `LineCard`. |
-| `home_history_screens_test.dart` | Accueil (lignes, recherche par ligne et par arrêt, aucun résultat, menu), favoris, expiration à 30 minutes, statistiques, historique et mode clair, avec un faux repository et les animations réduites. |
+| `home_history_screens_test.dart` | Accueil (lignes, recherche par ligne et par arrêt, aucun résultat, menu), favoris, expiration à 30 minutes, statistiques, historique, mode clair, arabe et carte, avec un faux repository et les animations réduites. |
 
 ## 9. Générer l'APK release
 

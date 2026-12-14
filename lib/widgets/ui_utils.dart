@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_strings.dart';
 import '../models/bus_line.dart';
 
 /// Petits outils d'affichage partagés par les écrans et les widgets.
@@ -39,10 +40,14 @@ String formatCountdown(int seconds) =>
     '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
 
 /// Temps écoulé en texte : "à l'instant", "il y a 5 min", "il y a 2 h"...
-String relativeTime(DateTime t, {DateTime? now}) {
+String relativeTime(
+  DateTime t, {
+  DateTime? now,
+  AppStrings strings = const FrStrings(),
+}) {
   final diff = (now ?? DateTime.now()).difference(t);
-  if (diff.inMinutes < 1) return "à l'instant";
-  if (diff.inMinutes < 60) return 'il y a ${diff.inMinutes} min';
-  if (diff.inHours < 24) return 'il y a ${diff.inHours} h';
-  return 'il y a ${diff.inDays} j';
+  if (diff.inMinutes < 1) return strings.justNow;
+  if (diff.inMinutes < 60) return strings.minutesAgo(diff.inMinutes);
+  if (diff.inHours < 24) return strings.hoursAgo(diff.inHours);
+  return strings.daysAgo(diff.inDays);
 }

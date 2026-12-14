@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_strings.dart';
 import '../theme/app_palette.dart';
 
 /// Indicateur d'affluence (1 à 3) : trois barres qui se remplissent avec une
@@ -7,8 +8,6 @@ import '../theme/app_palette.dart';
 class CrowdIndicator extends StatelessWidget {
   final int level; // 1..3
   const CrowdIndicator({super.key, required this.level});
-
-  static const _labels = {1: 'Faible', 2: 'Moyenne', 3: 'Élevée'};
 
   Color _colorIn(AppPalette palette) {
     switch (level) {
@@ -45,7 +44,7 @@ class CrowdIndicator extends StatelessWidget {
             ),
           const SizedBox(width: 4),
           Text(
-            _labels[level] ?? '?',
+            context.tr.crowdLabel(level),
             style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.w600),
           ),
         ],
