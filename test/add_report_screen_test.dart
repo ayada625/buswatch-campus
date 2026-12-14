@@ -84,6 +84,17 @@ Future<void> _fillForm(WidgetTester tester) async {
 Finder get _submitButton => find.text('Envoyer le signalement');
 
 void main() {
+  test('contrat membre 1 : constructeurs sans gateway, lineId nullable', () {
+    // Appels tels qu'écrits dans feat/ui-home (home_screen, line_detail).
+    const Widget fromHome = AddReportScreen();
+    final int? nullableLineId = int.tryParse('3'); // comme BusLine.id : int?
+    final Widget fromDetail = AddReportScreen(lineId: nullableLineId);
+
+    expect(fromHome, isA<AddReportScreen>());
+    expect((fromDetail as AddReportScreen).lineId, 3);
+    expect(fromDetail.gateway, isNull); // repository réel utilisé par défaut
+  });
+
   testWidgets('champs obligatoires : erreurs affichées, rien n\'est envoyé',
       (tester) async {
     final gateway = _FakeGateway();

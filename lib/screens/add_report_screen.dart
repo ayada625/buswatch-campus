@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/anti_spam.dart';
+import 'repository_report_form_gateway.dart';
 import 'report_form_gateway.dart';
 
 /// Formulaire de signalement : ligne, arrêt, état du bus et affluence.
@@ -11,8 +12,8 @@ import 'report_form_gateway.dart';
 class AddReportScreen extends StatefulWidget {
   const AddReportScreen({
     super.key,
-    required this.gateway,
     this.lineId,
+    this.gateway,
     this.antiSpam = const AntiSpam(),
     this.clock,
   });
@@ -20,8 +21,9 @@ class AddReportScreen extends StatefulWidget {
   /// Ligne présélectionnée (optionnelle).
   final int? lineId;
 
-  /// Accès aux données (injecté ; remplaçable par le BusRepository).
-  final ReportFormGateway gateway;
+  /// Accès aux données (injectable pour les tests et la démo). Par défaut :
+  /// le vrai [BusRepository] SQLite, via [RepositoryReportFormGateway].
+  final ReportFormGateway? gateway;
 
   final AntiSpam antiSpam;
 
@@ -60,6 +62,9 @@ class _AddReportScreenState extends State<AddReportScreen> {
   String? _submitError;
   int? _blockedSeconds;
 
+  late final ReportFormGateway _gateway =
+      widget.gateway ?? RepositoryReportFormGateway();
+
   DateTime _now() => (widget.clock ?? DateTime.now)();
 
   @override
@@ -74,7 +79,7 @@ class _AddReportScreenState extends State<AddReportScreen> {
       _loadError = null;
     });
     try {
-      final lines = await widget.gateway.getLines();
+      final lines = await _gateway.getLines();
       if (!mounted) return;
       final preselected = lines.any((l) => l.id == widget.lineId)
           ? widget.lineId
@@ -97,7 +102,7 @@ class _AddReportScreenState extends State<AddReportScreen> {
   Future<void> _loadStops(int lineId) async {
     setState(() => _loadingStops = true);
     try {
-      final stops = await widget.gateway.getStopsForLine(lineId);
+      final stops = await _gateway.getStopsForLine(lineId);
       // Ignore la réponse si la ligne a changé entre-temps.
       if (!mounted || _lineId != lineId) return;
       setState(() {
@@ -138,7 +143,7 @@ class _AddReportScreenState extends State<AddReportScreen> {
 
     final lineId = _lineId!;
     try {
-      final lastReportAt = await widget.gateway.getLastReportForLine(lineId);
+      final lastReportAt = await _gateway.getLastReportForLine(lineId);
       final now = _now();
 
       if (!widget.antiSpam.canReport(lastReportAt, now: now)) {
@@ -153,7 +158,7 @@ class _AddReportScreenState extends State<AddReportScreen> {
         return;
       }
 
-      await widget.gateway.addReport(
+      await _gateway.addReport(
         ReportDraft(
           lineId: lineId,
           stopId: _stopId!,
