@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
-import '../ui_deps.dart';
+import 'package:material_ui/material_ui.dart';
+import '../models/bus_line.dart';
 import 'ui_utils.dart';
 
 class LineCard extends StatelessWidget {

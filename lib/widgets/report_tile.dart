@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
-import '../ui_deps.dart';
+import 'package:material_ui/material_ui.dart';
+import '../models/report.dart';
 import 'crowd_indicator.dart';
 import 'status_badge.dart';
 import 'ui_utils.dart';

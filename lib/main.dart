@@ -1,9 +1,13 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'data/demo_seeder.dart';
 import 'screens/home_screen.dart';
 
-// NB: si Membre 2 a besoin d'initialiser la base (sqflite) avant runApp,
-// c'est ici qu'il faut l'ajouter (WidgetsFlutterBinding.ensureInitialized + seeder).
-void main() {
+/// Point d'entrée : on prépare la base SQLite (création des tables +
+/// données de démo au premier lancement) AVANT d'afficher l'application.
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await DemoSeeder.seedIfEmpty();
   runApp(const BusWatchApp());
 }
 
