@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/bus_repository.dart';
+import '../l10n/app_strings.dart';
 import '../models/bus_line.dart';
 import '../models/bus_stop.dart';
 import '../models/report.dart';
@@ -22,6 +23,7 @@ import '../widgets/status_badge.dart';
 import '../widgets/stop_timeline_tile.dart';
 import '../widgets/ui_utils.dart';
 import 'add_report_screen.dart';
+import 'map_screen.dart';
 
 class _DetailData {
   final List<BusStop> stops;
@@ -106,6 +108,18 @@ class _LineDetailScreenState extends State<LineDetailScreen> {
     return GradientScaffold(
       appBar: AppBar(
         titleSpacing: 0,
+        actions: [
+          IconButton(
+            tooltip: context.tr.map,
+            icon: const Icon(Icons.map_rounded),
+            onPressed: () => Navigator.push(
+              context,
+              appRoute<void>(
+                MapScreen(repository: _repo, lineId: widget.line.id),
+              ),
+            ),
+          ),
+        ],
         title: Row(
           children: [
             LineBadge(
@@ -120,14 +134,14 @@ class _LineDetailScreenState extends State<LineDetailScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Ligne ${widget.line.code}',
+                    context.tr.lineTitle(widget.line.code),
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                   Text(
-                    widget.line.name,
+                    context.tr.lineName(widget.line.name),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 12, color: context.palette.textMid),
@@ -139,7 +153,7 @@ class _LineDetailScreenState extends State<LineDetailScreen> {
         ),
       ),
       floatingActionButton: GlowButton(
-        label: 'Signaler un bus',
+        label: context.tr.reportBus,
         icon: Icons.add_location_alt_rounded,
         onPressed: _openReportForm,
       ),
@@ -160,10 +174,10 @@ class _LineDetailScreenState extends State<LineDetailScreen> {
                     color: context.palette.danger,
                   ),
                   const SizedBox(height: 8),
-                  const Text('Erreur de chargement'),
+                  Text(context.tr.loadError),
                   TextButton(
                     onPressed: _refresh,
-                    child: const Text('Réessayer'),
+                    child: Text(context.tr.retry),
                   ),
                 ],
               ),
@@ -171,7 +185,7 @@ class _LineDetailScreenState extends State<LineDetailScreen> {
           }
           final d = snap.data!;
           if (d.stops.isEmpty) {
-            return const Center(child: Text('Aucun arrêt pour cette ligne'));
+            return Center(child: Text(context.tr.noStops));
           }
 
           final reportedStop = d.report == null
@@ -210,17 +224,20 @@ class _LineDetailScreenState extends State<LineDetailScreen> {
                 if (reportedStop != null) {
                   if (stop.stopOrder < reportedStop.stopOrder) {
                     state = StopState.passed;
-                    trailing = 'Passé';
+                    trailing = context.tr.passed;
                   } else if (stop.id == reportedStop.id) {
                     state = StopState.current;
                     trailing = formatHm(d.report!.createdAt);
-                    subtitle = 'Bus signalé ici';
+                    subtitle = context.tr.seenHere;
                   } else {
                     state = StopState.upcoming;
                     final eta = d.etas[stop.id];
-                    if (eta != null) trailing = 'ETA ${formatHm(eta)}';
-                    subtitle =
-                        '+${stop.minsFromPrev} min depuis l\'arrêt précédent';
+                    if (eta != null) {
+                      trailing = context.tr.eta(formatHm(eta));
+                    }
+                    subtitle = context.tr.minutesFromPrevious(
+                      stop.minsFromPrev,
+                    );
                   }
                 }
 
@@ -229,7 +246,7 @@ class _LineDetailScreenState extends State<LineDetailScreen> {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     child: StopTimelineTile(
-                      name: stop.name,
+                      name: context.tr.stopName(stop.name),
                       state: state,
                       color: color,
                       trailing: trailing,
@@ -278,13 +295,13 @@ class _NextBusCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Aucun signalement récent pour cette ligne',
-                    style: TextStyle(fontWeight: FontWeight.w800),
+                  Text(
+                    context.tr.noRecentReportLine,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Soyez le premier à signaler un bus !',
+                    context.tr.beFirst,
                     style: TextStyle(color: context.palette.textMid),
                   ),
                 ],
@@ -323,7 +340,7 @@ class _NextBusCard extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               Text(
-                'EN DIRECT',
+                context.tr.live,
                 style: TextStyle(
                   fontSize: 11,
                   letterSpacing: 1.2,
@@ -335,12 +352,13 @@ class _NextBusCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Bus vu à ${reportedStop!.name}',
+            context.tr.busSeenAt(context.tr.stopName(reportedStop!.name)),
             style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 4),
           Text(
-            '${formatHm(r.createdAt)} • ${relativeTime(r.createdAt)}',
+            '${formatHm(r.createdAt)} • '
+            '${relativeTime(r.createdAt, strings: context.tr)}',
             style: TextStyle(color: context.palette.textMid),
           ),
           const SizedBox(height: 12),
@@ -358,16 +376,16 @@ class _NextBusCard extends StatelessWidget {
             child: Divider(height: 1),
           ),
           if (isTerminus)
-            const Text(
-              'Le bus est au terminus.',
-              style: TextStyle(fontWeight: FontWeight.w700),
+            Text(
+              context.tr.atTerminus,
+              style: const TextStyle(fontWeight: FontWeight.w700),
             )
           else
             Row(
               children: [
                 Expanded(
                   child: Text(
-                    'Prochain arrêt : ${next.name}',
+                    context.tr.nextStop(context.tr.stopName(next.name)),
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -385,7 +403,7 @@ class _NextBusCard extends StatelessWidget {
                       ),
                     ),
                     child: Text(
-                      'ETA ${formatHm(nextEta)}',
+                      context.tr.eta(formatHm(nextEta)),
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
@@ -398,7 +416,7 @@ class _NextBusCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 10),
               child: Text(
-                '⚠ Bus signalé en panne : les heures affichées sont indicatives.',
+                context.tr.brokenWarning,
                 style: TextStyle(color: context.palette.danger),
               ),
             ),

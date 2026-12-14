@@ -1,13 +1,19 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:buswatch_campus/data/bus_repository.dart';
+import 'package:buswatch_campus/data/stop_locations.dart';
+import 'package:buswatch_campus/l10n/app_strings.dart';
+import 'package:buswatch_campus/l10n/locale_controller.dart';
 import 'package:buswatch_campus/models/bus_line.dart';
 import 'package:buswatch_campus/models/bus_stop.dart';
 import 'package:buswatch_campus/models/report.dart';
 import 'package:buswatch_campus/screens/history_screen.dart';
 import 'package:buswatch_campus/screens/home_screen.dart';
 import 'package:buswatch_campus/screens/line_detail_screen.dart';
+import 'package:buswatch_campus/screens/map_screen.dart';
 import 'package:buswatch_campus/screens/statistics_screen.dart';
 import 'package:buswatch_campus/theme/app_theme.dart';
 
@@ -89,20 +95,38 @@ class _FakeRepository extends BusRepository {
       _reports.take(limit).toList();
 }
 
-Future<void> _pump(WidgetTester tester, Widget home, {ThemeData? theme}) async {
+Future<void> _pump(
+  WidgetTester tester,
+  Widget home, {
+  ThemeData? theme,
+  LocaleController? language,
+}) async {
+  final controller = language ?? LocaleController();
   tester.view.physicalSize = const Size(800, 1800);
   tester.view.devicePixelRatio = 2.0;
   addTearDown(tester.view.reset);
 
   await tester.pumpWidget(
-    MaterialApp(
-      theme: theme ?? AppTheme.dark(),
-      // Animations réduites : vérifie aussi ce mode et permet pumpAndSettle.
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(disableAnimations: true),
-        child: child!,
+    LocaleScope(
+      controller: controller,
+      child: ValueListenableBuilder<Locale>(
+        valueListenable: controller,
+        builder: (context, locale, _) => MaterialApp(
+          theme: theme ?? AppTheme.dark(),
+          locale: locale,
+          supportedLocales: AppStrings.supportedLocales,
+          localizationsDelegates: const [
+            AppStrings.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          // Animations réduites : vérifie aussi ce mode et permet pumpAndSettle.
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: home,
+        ),
       ),
-      home: home,
     ),
   );
   await tester.pumpAndSettle();
@@ -117,6 +141,16 @@ Future<void> _tapChip(WidgetTester tester, String label) async {
 }
 
 void main() {
+  // Pas de code Android en test : on répond « aucune clé Google Maps ».
+  setUp(() {
+    TestWidgetsFlutterBinding.ensureInitialized()
+        .defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('buswatch/config'),
+          (call) async => false,
+        );
+  });
+
   group('HomeScreen', () {
     testWidgets('affiche les lignes, leurs arrêts et les derniers signalements', (tester) async {
       await _pump(tester, HomeScreen(repository: _FakeRepository()));
@@ -287,6 +321,106 @@ void main() {
         expect(find.byType(screen.runtimeType), findsOneWidget);
         await tester.pumpWidget(const SizedBox());
       }
+    });
+  });
+
+  group('Arabe', () {
+    testWidgets('le menu change la langue et la mémorise', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final language = LocaleController();
+      await _pump(
+        tester,
+        HomeScreen(repository: _FakeRepository()),
+        language: language,
+      );
+
+      tester.state<ScaffoldState>(find.byType(Scaffold)).openDrawer();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('العربية'));
+      await tester.pumpAndSettle();
+
+      expect(language.value, const Locale('ar'));
+      expect((await LocaleController.load()).value, const Locale('ar'));
+      expect(find.text('سجل البلاغات'), findsOneWidget);
+      expect(
+        Directionality.of(tester.element(find.text('سجل البلاغات'))),
+        TextDirection.rtl,
+      );
+
+      await tester.tap(find.text('Français'));
+      await tester.pumpAndSettle();
+      expect(find.text('Historique des signalements'), findsOneWidget);
+    });
+
+    testWidgets('lignes et arrêts traduits, recherche en arabe', (tester) async {
+      await _pump(
+        tester,
+        HomeScreen(repository: _FakeRepository()),
+        language: LocaleController(const Locale('ar')),
+      );
+
+      expect(find.text('خطوط الحافلات'), findsOneWidget);
+      expect(find.text('الخط 2 : سلوان — الكلية متعددة التخصصات'), findsOneWidget);
+      expect(find.text('محطتان'), findsNWidgets(2));
+
+      await tester.enterText(find.byType(TextField), 'سلوان');
+      await tester.pumpAndSettle();
+      expect(find.text('الخط 2 : سلوان — الكلية متعددة التخصصات'), findsOneWidget);
+      expect(find.textContaining('الخط 1 :'), findsNothing);
+    });
+
+    testWidgets('tous les écrans s\'affichent sans erreur', (tester) async {
+      final repo = _FakeRepository();
+      final line = (await repo.getAllLines()).first;
+
+      for (final screen in <Widget>[
+        HomeScreen(repository: repo),
+        LineDetailScreen(line: line, repository: repo),
+        HistoryScreen(repository: repo),
+        StatisticsScreen(repository: repo),
+        MapScreen(repository: repo),
+      ]) {
+        await _pump(tester, screen, language: LocaleController(const Locale('ar')));
+        expect(tester.takeException(), isNull);
+        expect(find.byType(screen.runtimeType), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+  });
+
+  group('MapScreen', () {
+    testWidgets('sans clé : explication, arrêts et liens Google Maps', (tester) async {
+      final opened = <Uri>[];
+      await _pump(
+        tester,
+        MapScreen(
+          repository: _FakeRepository(),
+          openUrl: (uri) async {
+            opened.add(uri);
+            return true;
+          },
+        ),
+      );
+
+      expect(find.text('Clé Google Maps à ajouter'), findsOneWidget);
+      expect(find.text('Gare'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Ouvrir dans Google Maps').first);
+      await tester.pumpAndSettle();
+      expect(opened.single.queryParameters['query'], 'Gare, Nador, Maroc');
+
+      await tester.tap(find.text('Voir l\'itinéraire dans Google Maps'));
+      await tester.pumpAndSettle();
+      expect(opened.last.path, '/maps/dir/');
+    });
+
+    test('coordonnées si connues, sinon le nom ; étapes intermédiaires', () {
+      final uri = mapsRouteUri(['Gare Nador Ville', 'Centre-Ville', 'FPN Nador']);
+
+      expect(uri.queryParameters['origin'], '35.18426,-2.9274');
+      expect(uri.queryParameters['waypoints'], 'Centre-Ville, Nador, Maroc');
+      expect(uri.queryParameters['destination'], '35.06456,-2.91254');
+      expect(mapsRouteUri(['A', 'B']).queryParameters.containsKey('waypoints'), isFalse);
     });
   });
 

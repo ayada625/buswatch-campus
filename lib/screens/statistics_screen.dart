@@ -2,6 +2,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/bus_repository.dart';
+import '../l10n/app_strings.dart';
 import '../theme/app_palette.dart';
 import '../widgets/app_background.dart';
 import '../widgets/fade_slide_in.dart';
@@ -53,7 +54,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   Widget build(BuildContext context) {
     final palette = context.palette;
     return GradientScaffold(
-      appBar: AppBar(title: const Text('Statistiques')),
+      appBar: AppBar(title: Text(context.tr.statistics)),
       body: FutureBuilder<Map<String, int>>(
         future: _future,
         builder: (context, snap) {
@@ -71,10 +72,10 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                     color: palette.danger,
                   ),
                   const SizedBox(height: 8),
-                  const Text('Erreur de chargement'),
+                  Text(context.tr.loadError),
                   TextButton(
                     onPressed: _refresh,
-                    child: const Text('Réessayer'),
+                    child: Text(context.tr.retry),
                   ),
                 ],
               ),
@@ -115,7 +116,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
               ),
               const SizedBox(height: 10),
               Text(
-                'Aucun signalement pour le moment',
+                context.tr.noReportYet,
                 style: TextStyle(color: palette.textLow),
               ),
             ],
@@ -137,13 +138,16 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Répartition des états',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+              Text(
+                context.tr.statesBreakdown,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
               const SizedBox(height: 2),
               Text(
-                'Tous les signalements enregistrés',
+                context.tr.allReports,
                 style: TextStyle(fontSize: 12, color: palette.textLow),
               ),
               const SizedBox(height: 16),
@@ -157,8 +161,8 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                           ? '$total'
                           : '${percent(values[selectedIndex])} %',
                       label: selectedIndex < 0
-                          ? (total > 1 ? 'signalements' : 'signalement')
-                          : StatusBadge.labelFor(_statuses[selectedIndex]),
+                          ? context.tr.reportNoun(total)
+                          : context.tr.status(_statuses[selectedIndex]),
                     ),
                     PieChart(
                       PieChartData(
@@ -298,7 +302,7 @@ class _LegendRow extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                StatusBadge.labelFor(status),
+                context.tr.status(status),
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),

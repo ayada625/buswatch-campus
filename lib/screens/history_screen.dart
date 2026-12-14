@@ -2,6 +2,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/bus_repository.dart';
+import '../l10n/app_strings.dart';
 import '../models/bus_line.dart';
 import '../models/report.dart';
 import '../theme/app_palette.dart';
@@ -69,12 +70,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
     } catch (_) {}
   }
 
-  static String _dayLabel(DateTime day) {
+  static String _dayLabel(DateTime day, AppStrings tr) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final diff = today.difference(day).inDays;
-    if (diff == 0) return 'Aujourd\'hui';
-    if (diff == 1) return 'Hier';
+    if (diff == 0) return tr.today;
+    if (diff == 1) return tr.yesterday;
     return DateFormat('dd/MM/yyyy').format(day);
   }
 
@@ -100,7 +101,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     return GradientScaffold(
-      appBar: AppBar(title: const Text('Historique')),
+      appBar: AppBar(title: Text(context.tr.history)),
       body: FutureBuilder<_HistoryData>(
         future: _future,
         builder: (context, snap) {
@@ -118,10 +119,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     color: context.palette.danger,
                   ),
                   const SizedBox(height: 8),
-                  const Text('Erreur de chargement'),
+                  Text(context.tr.loadError),
                   TextButton(
                     onPressed: _refresh,
-                    child: const Text('Réessayer'),
+                    child: Text(context.tr.retry),
                   ),
                 ],
               ),
@@ -147,9 +148,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
           child: Align(
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: Text(
-              '${filtered.length} signalement${filtered.length > 1 ? 's' : ''}',
+              context.tr.reportCount(filtered.length),
               style: TextStyle(color: context.palette.textLow, fontSize: 13),
             ),
           ),
@@ -175,8 +176,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                             const SizedBox(height: 10),
                             Text(
                               _statusFilter == null
-                                  ? 'Aucun signalement dans l\'historique'
-                                  : 'Aucun signalement pour ce filtre',
+                                  ? context.tr.emptyHistory
+                                  : context.tr.emptyFilter,
                               style: TextStyle(color: context.palette.textLow),
                             ),
                           ],
@@ -198,7 +199,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(4, 16, 4, 6),
                             child: Text(
-                              _dayLabel(row),
+                              _dayLabel(row, context.tr),
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
@@ -228,16 +229,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
       child: Row(
         children: [
           Padding(
-            padding: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsetsDirectional.only(end: 8),
             child: ChoiceChip(
-              label: const Text('Tous'),
+              label: Text(context.tr.all),
               selected: _statusFilter == null,
               onSelected: (_) => setState(() => _statusFilter = null),
             ),
           ),
           for (final status in _statuses)
             Padding(
-              padding: const EdgeInsets.only(right: 8),
+              padding: const EdgeInsetsDirectional.only(end: 8),
               child: ChoiceChip(
                 avatar: Icon(
                   StatusBadge.iconFor(status),
@@ -246,7 +247,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       ? Colors.white
                       : StatusBadge.colorFor(status, context.palette),
                 ),
-                label: Text(StatusBadge.labelFor(status)),
+                label: Text(context.tr.status(status)),
                 selected: _statusFilter == status,
                 showCheckmark: false,
                 onSelected: (_) => setState(() => _statusFilter = status),
@@ -262,7 +263,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     return ReportTile(
       report: r,
       lineCode: line?.code ?? '?',
-      stopName: data.stopNames[r.stopId] ?? 'Arrêt inconnu',
+      stopName: data.stopNames[r.stopId] ?? context.tr.unknownStop,
       lineColorHex: line?.colorHex,
       timeLabel: formatHm(r.createdAt),
       onTap: line == null

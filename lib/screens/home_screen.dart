@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/bus_repository.dart';
+import '../l10n/app_strings.dart';
 import '../models/bus_line.dart';
 import '../models/bus_stop.dart';
 import '../models/report.dart';
@@ -22,6 +23,7 @@ import '../widgets/ui_utils.dart';
 import 'add_report_screen.dart';
 import 'history_screen.dart';
 import 'line_detail_screen.dart';
+import 'map_screen.dart';
 import 'statistics_screen.dart';
 
 class _HomeData {
@@ -118,7 +120,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
       apply(!favorite);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Impossible de modifier les favoris.')),
+        SnackBar(content: Text(context.tr.favoriteError)),
       );
     }
   }
@@ -128,10 +130,14 @@ class _HomeScreenState extends State<HomeScreen> {
     final q = _query.trim().toLowerCase();
     if (q.isEmpty) return d.lines;
     return d.lines.where((l) {
+      // Cherche dans le nom français et dans le nom affiché (arabe).
+      bool matches(String text) => text.toLowerCase().contains(q);
       final inLine =
-          l.code.toLowerCase().contains(q) || l.name.toLowerCase().contains(q);
+          matches(l.code) ||
+          matches(l.name) ||
+          matches(context.tr.lineName(l.name));
       final inStops = (d.stopsByLine[l.id] ?? []).any(
-        (s) => s.name.toLowerCase().contains(q),
+        (s) => matches(s.name) || matches(context.tr.stopName(s.name)),
       );
       return inLine || inStops;
     }).toList();
@@ -157,6 +163,10 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _openMap() async {
+    await Navigator.push(context, appRoute<void>(MapScreen(repository: _repo)));
+  }
+
   Future<void> _openStatistics() async {
     await Navigator.push(
       context,
@@ -172,9 +182,10 @@ class _HomeScreenState extends State<HomeScreen> {
         onReport: _openReportForm,
         onHistory: _openHistory,
         onStatistics: _openStatistics,
+        onMap: _openMap,
       ),
       floatingActionButton: GlowButton(
-        label: 'Signaler un bus',
+        label: context.tr.reportBus,
         icon: Icons.add_location_alt_rounded,
         pulse: true,
         onPressed: _openReportForm,
@@ -197,7 +208,7 @@ class _HomeScreenState extends State<HomeScreen> {
               elevation: 0,
               actions: [
                 IconButton(
-                  tooltip: 'Historique',
+                  tooltip: context.tr.history,
                   icon: const Icon(Icons.history_rounded),
                   onPressed: _openHistory,
                 ),
@@ -244,7 +255,7 @@ class _HomeScreenState extends State<HomeScreen> {
         onChanged: (v) => setState(() => _query = v),
         cursorColor: context.palette.accent,
         decoration: InputDecoration(
-          hintText: 'Rechercher une ligne ou un arrêt',
+          hintText: context.tr.searchHint,
           prefixIcon: const Icon(Icons.search_rounded),
           suffixIcon: _query.isEmpty
               ? null
@@ -274,8 +285,8 @@ class _HomeScreenState extends State<HomeScreen> {
             color: context.palette.danger,
           ),
           const SizedBox(height: 8),
-          const Text('Erreur de chargement des données'),
-          TextButton(onPressed: _refresh, child: const Text('Réessayer')),
+          Text(context.tr.loadDataError),
+          TextButton(onPressed: _refresh, child: Text(context.tr.retry)),
         ],
       ),
     );
@@ -287,13 +298,16 @@ class _HomeScreenState extends State<HomeScreen> {
     return SliverMainAxisGroup(
       slivers: [
         SliverToBoxAdapter(
-          child: _SectionTitle('Lignes de bus', trailing: '${lines.length}'),
+          child: _SectionTitle(
+            context.tr.busLines,
+            trailing: '${lines.length}',
+          ),
         ),
         if (lines.isEmpty)
-          const SliverToBoxAdapter(
+          SliverToBoxAdapter(
             child: _EmptyMessage(
               icon: Icons.search_off_rounded,
-              text: 'Aucun résultat pour cette recherche',
+              text: context.tr.noResult,
             ),
           )
         else
@@ -315,16 +329,16 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         SliverToBoxAdapter(
           child: _SectionTitle(
-            'Derniers signalements',
-            actionLabel: 'Tout voir',
+            context.tr.latestReports,
+            actionLabel: context.tr.seeAll,
             onAction: _openHistory,
           ),
         ),
         if (data.reports.isEmpty)
-          const SliverToBoxAdapter(
+          SliverToBoxAdapter(
             child: _EmptyMessage(
               icon: Icons.inbox_outlined,
-              text: 'Aucun signalement récent',
+              text: context.tr.noRecentReport,
             ),
           )
         else
@@ -351,7 +365,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return ReportTile(
       report: r,
       lineCode: line?.code ?? '?',
-      stopName: stop?.name ?? 'Arrêt inconnu',
+      stopName: stop?.name ?? context.tr.unknownStop,
       lineColorHex: line?.colorHex,
       onTap: line == null ? null : () => _openLine(line),
     );
@@ -432,7 +446,7 @@ class _HomeHeader extends StatelessWidget {
                   offset: Offset(0, -(1 - t) * 28),
                   child: Transform.scale(
                     scale: 0.94 + 0.06 * t,
-                    alignment: Alignment.topLeft,
+                    alignment: AlignmentDirectional.topStart,
                     child: Padding(
                       padding: EdgeInsets.fromLTRB(
                         20,
@@ -463,7 +477,7 @@ class _HomeHeader extends StatelessWidget {
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      'Où est mon bus ? Suivez-le en direct.',
+                                      context.tr.tagline,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(

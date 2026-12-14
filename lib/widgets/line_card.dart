@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_strings.dart';
 import '../models/bus_line.dart';
 import '../theme/app_palette.dart';
 import 'glass_card.dart';
@@ -44,7 +45,7 @@ class LineCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  line.name,
+                  context.tr.lineName(line.name),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
@@ -56,7 +57,7 @@ class LineCard extends StatelessWidget {
                       Icon(Icons.pin_drop_outlined, size: 15, color: context.palette.accent),
                       const SizedBox(width: 4),
                       Text(
-                        '$stopCount arrêts',
+                        context.tr.stopCount(stopCount!),
                         style: TextStyle(fontSize: 13, color: context.palette.textMid),
                       ),
                     ],
@@ -68,8 +69,8 @@ class LineCard extends StatelessWidget {
           if (onToggleFavorite != null)
             IconButton(
               tooltip: isFavorite
-                  ? 'Retirer des favoris'
-                  : 'Ajouter aux favoris',
+                  ? context.tr.removeFavorite
+                  : context.tr.addFavorite,
               visualDensity: VisualDensity.compact,
               onPressed: onToggleFavorite,
               icon: Icon(
