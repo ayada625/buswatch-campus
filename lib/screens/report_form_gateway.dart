@@ -1,10 +1,9 @@
 /// Accès aux données dont a besoin le formulaire de signalement.
 ///
-/// FICHIER TEMPORAIRE : il isole les types et les données de test en
-/// attendant les modèles et le `BusRepository` du membre 2. À l'intégration,
-/// on remplace [ReportFormGateway] par un adaptateur autour du repository
-/// (ou on injecte directement le repository) et on supprime
-/// [InMemoryReportFormGateway]. [AddReportScreen] n'a pas à changer.
+/// [ReportFormGateway] est le contrat entre l'écran et la couche de données.
+/// L'implémentation réelle est `RepositoryReportFormGateway` (SQLite, via
+/// `BusRepository`). [InMemoryReportFormGateway] reste disponible pour les
+/// tests de widget et la démonstration, sans base de données.
 library;
 
 /// État d'un bus signalé.
@@ -19,7 +18,7 @@ enum ReportStatus {
   final String label;
 }
 
-/// Ligne proposée dans le formulaire (équivalent temporaire de `BusLine`).
+/// Ligne proposée dans le formulaire (vue simplifiée de `BusLine`).
 class LineOption {
   const LineOption({required this.id, required this.name});
 
@@ -27,7 +26,7 @@ class LineOption {
   final String name;
 }
 
-/// Arrêt proposé dans le formulaire (équivalent temporaire de `BusStop`).
+/// Arrêt proposé dans le formulaire (vue simplifiée de `BusStop`).
 class StopOption {
   const StopOption({required this.id, required this.name});
 
@@ -35,8 +34,8 @@ class StopOption {
   final String name;
 }
 
-/// Signalement saisi, prêt à être enregistré (équivalent temporaire de
-/// `Report`).
+/// Signalement saisi, prêt à être enregistré (converti en `Report` par
+/// l'implémentation du gateway).
 class ReportDraft {
   const ReportDraft({
     required this.lineId,
@@ -71,7 +70,7 @@ abstract interface class ReportFormGateway {
   Future<void> addReport(ReportDraft report);
 }
 
-/// Implémentation temporaire en mémoire, avec quelques lignes fictives.
+/// Implémentation en mémoire (tests et démo), avec quelques lignes fictives.
 class InMemoryReportFormGateway implements ReportFormGateway {
   InMemoryReportFormGateway({this.latency = Duration.zero});
 
