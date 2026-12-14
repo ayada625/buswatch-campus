@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/anti_spam.dart';
 import '../theme/app_theme.dart';
+import '../widgets/ui_utils.dart';
 import '../widgets/app_background.dart';
 import '../widgets/bus_mark.dart';
 import '../widgets/fade_slide_in.dart';
@@ -65,7 +68,10 @@ class _AddReportScreenState extends State<AddReportScreen> {
 
   String? _loadError;
   String? _submitError;
+
+  /// Secondes restantes avant de pouvoir renvoyer (anti-spam), sinon null.
   int? _blockedSeconds;
+  Timer? _countdown;
 
   late final ReportFormGateway _gateway =
       widget.gateway ?? RepositoryReportFormGateway();
@@ -76,6 +82,35 @@ class _AddReportScreenState extends State<AddReportScreen> {
   void initState() {
     super.initState();
     _loadLines();
+  }
+
+  @override
+  void dispose() {
+    _countdown?.cancel();
+    super.dispose();
+  }
+
+  /// Affiche le compte à rebours et le met à jour jusqu'à zéro.
+  void _startCountdown(DateTime lastReportAt, DateTime now) {
+    _countdown?.cancel();
+    setState(() {
+      _blockedSeconds = widget.antiSpam.remainingSeconds(
+        lastReportAt,
+        now: now,
+      );
+    });
+    // Vérifié plus d'une fois par seconde pour ne jamais sauter de chiffre.
+    _countdown = Timer.periodic(const Duration(milliseconds: 250), (timer) {
+      final left = widget.antiSpam.remainingSeconds(lastReportAt, now: _now());
+      if (left == 0) timer.cancel();
+      final shown = left == 0 ? null : left;
+      if (shown != _blockedSeconds) setState(() => _blockedSeconds = shown);
+    });
+  }
+
+  void _stopCountdown() {
+    _countdown?.cancel();
+    _blockedSeconds = null;
   }
 
   Future<void> _loadLines() async {
@@ -129,7 +164,7 @@ class _AddReportScreenState extends State<AddReportScreen> {
       _lineId = lineId;
       _stopId = null; // l'arrêt appartient à l'ancienne ligne
       _stops = const [];
-      _blockedSeconds = null;
+      _stopCountdown();
       _submitError = null;
     });
     if (lineId != null) _loadStops(lineId);
@@ -142,7 +177,7 @@ class _AddReportScreenState extends State<AddReportScreen> {
     // Verrou posé avant tout `await` : empêche les doubles soumissions.
     setState(() {
       _submitting = true;
-      _blockedSeconds = null;
+      _stopCountdown();
       _submitError = null;
     });
 
@@ -153,13 +188,8 @@ class _AddReportScreenState extends State<AddReportScreen> {
 
       if (!widget.antiSpam.canReport(lastReportAt, now: now)) {
         if (!mounted) return;
-        setState(() {
-          _blockedSeconds = widget.antiSpam.remainingSeconds(
-            lastReportAt,
-            now: now,
-          );
-          _submitting = false;
-        });
+        setState(() => _submitting = false);
+        _startCountdown(lastReportAt!, now);
         return;
       }
 
@@ -329,9 +359,7 @@ class _AddReportScreenState extends State<AddReportScreen> {
           if (_blockedSeconds != null)
             _Banner(
               icon: Icons.timer_outlined,
-              message:
-                  'Réessayez dans $_blockedSeconds '
-                  '${_blockedSeconds == 1 ? 'seconde' : 'secondes'}',
+              message: 'Réessayez dans ${formatCountdown(_blockedSeconds!)}',
             ),
           if (_submitError != null)
             _Banner(icon: Icons.error_outline, message: _submitError!),
@@ -408,7 +436,12 @@ class _AddReportScreenState extends State<AddReportScreen> {
                   ChoiceChip(
                     avatar: iconOf?.call(value) == null
                         ? null
-                        : Icon(iconOf!(value), size: 18),
+                        : Icon(
+                            iconOf!(value),
+                            size: 18,
+                            // Blanc sur la puce bleue sélectionnée.
+                            color: field.value == value ? Colors.white : null,
+                          ),
                     label: Text(labelOf(value)),
                     selected: field.value == value,
                     showCheckmark: iconOf == null,

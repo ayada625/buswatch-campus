@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/bus_repository.dart';
 import '../models/bus_line.dart';
 import '../models/report.dart';
-import '../theme/app_theme.dart';
+import '../theme/app_palette.dart';
 import '../widgets/app_background.dart';
 import '../widgets/app_route.dart';
 import '../widgets/fade_slide_in.dart';
@@ -112,10 +112,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.error_outline_rounded,
                     size: 48,
-                    color: AppColors.danger,
+                    color: context.palette.danger,
                   ),
                   const SizedBox(height: 8),
                   const Text('Erreur de chargement'),
@@ -150,15 +150,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
             alignment: Alignment.centerLeft,
             child: Text(
               '${filtered.length} signalement${filtered.length > 1 ? 's' : ''}',
-              style: TextStyle(color: AppColors.textLow, fontSize: 13),
+              style: TextStyle(color: context.palette.textLow, fontSize: 13),
             ),
           ),
         ),
         Expanded(
           child: RefreshIndicator(
             onRefresh: _refresh,
-            color: AppColors.sky,
-            backgroundColor: AppColors.menu,
+            color: context.palette.accent,
+            backgroundColor: context.palette.menu,
             child: rows.isEmpty
                 ? ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
@@ -170,14 +170,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
                             Icon(
                               Icons.history_toggle_off_rounded,
                               size: 48,
-                              color: AppColors.textLow,
+                              color: context.palette.textLow,
                             ),
                             const SizedBox(height: 10),
                             Text(
                               _statusFilter == null
                                   ? 'Aucun signalement dans l\'historique'
                                   : 'Aucun signalement pour ce filtre',
-                              style: TextStyle(color: AppColors.textLow),
+                              style: TextStyle(color: context.palette.textLow),
                             ),
                           ],
                         ),
@@ -202,7 +202,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
-                                color: AppColors.sky,
+                                color: context.palette.accent,
                               ),
                             ),
                           ),
@@ -242,7 +242,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 avatar: Icon(
                   StatusBadge.iconFor(status),
                   size: 16,
-                  color: StatusBadge.colorFor(status),
+                  color: _statusFilter == status
+                      ? Colors.white
+                      : StatusBadge.colorFor(status, context.palette),
                 ),
                 label: Text(StatusBadge.labelFor(status)),
                 selected: _statusFilter == status,
@@ -267,7 +269,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ? null
           : () => Navigator.push(
               context,
-              appRoute<void>(LineDetailScreen(line: line)),
+              appRoute<void>(
+                LineDetailScreen(line: line, repository: _repo),
+              ),
             ),
     );
   }

@@ -15,7 +15,7 @@ class DbHelper {
     final path = join(await getDatabasesPath(), 'buswatch.db');
     return openDatabase(
       path,
-      version: 1,
+      version: 2,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: (db, version) async {
         await db.execute('''
@@ -43,7 +43,19 @@ class DbHelper {
             FOREIGN KEY (line_id) REFERENCES bus_lines(id),
             FOREIGN KEY (stop_id) REFERENCES bus_stops(id)
           )''');
+        await _createFavorites(db);
+      },
+      // Base déjà installée en version 1 : on ajoute seulement la table des
+      // favoris, sans toucher aux signalements existants.
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) await _createFavorites(db);
       },
     );
   }
+
+  static Future<void> _createFavorites(Database db) => db.execute('''
+        CREATE TABLE favorites(
+          line_id INTEGER PRIMARY KEY,
+          FOREIGN KEY (line_id) REFERENCES bus_lines(id)
+        )''');
 }

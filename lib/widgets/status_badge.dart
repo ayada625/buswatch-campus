@@ -1,22 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/app_theme.dart';
+import '../theme/app_palette.dart';
 
 /// Pastille d'état d'un bus : PASSAGE, RETARD, COMPLET ou PANNE.
 class StatusBadge extends StatelessWidget {
   final String status;
   const StatusBadge({super.key, required this.status});
 
-  static Color colorFor(String s) {
+  static Color colorFor(String s, AppPalette palette) {
     switch (s.toUpperCase()) {
       case 'PASSAGE':
-        return AppColors.success;
+        return palette.success;
       case 'RETARD':
-        return AppColors.warning;
+        return palette.warning;
       case 'COMPLET':
-        return AppColors.violet;
+        return palette.violet;
       case 'PANNE':
-        return AppColors.danger;
+        return palette.danger;
       default:
         return Colors.grey;
     }
@@ -54,7 +54,7 @@ class StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = colorFor(status);
+    final c = colorFor(status, context.palette);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(

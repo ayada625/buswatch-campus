@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/app_theme.dart';
+import '../theme/app_palette.dart';
 import 'bus_mark.dart';
 
 /// Petit trajet animé : un bus roule le long d'une route en pointillés et
@@ -56,6 +56,8 @@ class _RouteAnimationState extends State<RouteAnimation>
             final travel = width - _busSize;
             final dotY = widget.height / 2;
 
+            final palette = context.palette;
+
             return AnimatedBuilder(
               animation: _controller,
               builder: (context, _) {
@@ -70,7 +72,7 @@ class _RouteAnimationState extends State<RouteAnimation>
                     Positioned.fill(
                       child: CustomPaint(
                         painter: _RoadPainter(
-                          color: Colors.white.withValues(alpha: 0.28),
+                          color: palette.text.withValues(alpha: 0.28),
                         ),
                       ),
                     ),
@@ -79,6 +81,7 @@ class _RouteAnimationState extends State<RouteAnimation>
                         x: _busSize / 2 + travel * i / (widget.stops - 1),
                         y: dotY,
                         busCenter: busCenter,
+                        palette: palette,
                       ),
                     Positioned(
                       left: busCenter - _busSize / 2,
@@ -102,6 +105,7 @@ class _RouteAnimationState extends State<RouteAnimation>
     required double x,
     required double y,
     required double busCenter,
+    required AppPalette palette,
   }) {
     // 1 quand le bus est pile sur l'arrêt, 0 quand il est à plus de 48 px.
     final near = (1 - (busCenter - x).abs() / 48).clamp(0.0, 1.0);
@@ -114,10 +118,14 @@ class _RouteAnimationState extends State<RouteAnimation>
         height: size,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: Color.lerp(Colors.white.withValues(alpha: 0.5), AppColors.sky, near),
+          color: Color.lerp(
+            palette.text.withValues(alpha: 0.4),
+            palette.accent,
+            near,
+          ),
           boxShadow: [
             BoxShadow(
-              color: AppColors.sky.withValues(alpha: 0.7 * near),
+              color: palette.accent.withValues(alpha: 0.7 * near),
               blurRadius: 14 * near,
               spreadRadius: 2 * near,
             ),

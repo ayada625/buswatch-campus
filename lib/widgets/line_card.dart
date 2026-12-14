@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/bus_line.dart';
-import '../theme/app_theme.dart';
+import '../theme/app_palette.dart';
 import 'glass_card.dart';
 import 'ui_utils.dart';
 
@@ -10,7 +10,19 @@ class LineCard extends StatelessWidget {
   final BusLine line;
   final int? stopCount;
   final VoidCallback onTap;
-  const LineCard({super.key, required this.line, required this.onTap, this.stopCount});
+  final bool isFavorite;
+
+  /// Si fourni, une étoile permet d'ajouter la ligne aux favoris.
+  final VoidCallback? onToggleFavorite;
+
+  const LineCard({
+    super.key,
+    required this.line,
+    required this.onTap,
+    this.stopCount,
+    this.isFavorite = false,
+    this.onToggleFavorite,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -41,11 +53,11 @@ class LineCard extends StatelessWidget {
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      Icon(Icons.pin_drop_outlined, size: 15, color: AppColors.sky),
+                      Icon(Icons.pin_drop_outlined, size: 15, color: context.palette.accent),
                       const SizedBox(width: 4),
                       Text(
                         '$stopCount arrêts',
-                        style: TextStyle(fontSize: 13, color: AppColors.textMid),
+                        style: TextStyle(fontSize: 13, color: context.palette.textMid),
                       ),
                     ],
                   ),
@@ -53,13 +65,27 @@ class LineCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          if (onToggleFavorite != null)
+            IconButton(
+              tooltip: isFavorite
+                  ? 'Retirer des favoris'
+                  : 'Ajouter aux favoris',
+              visualDensity: VisualDensity.compact,
+              onPressed: onToggleFavorite,
+              icon: Icon(
+                isFavorite ? Icons.star_rounded : Icons.star_outline_rounded,
+                color: isFavorite
+                    ? context.palette.amber
+                    : context.palette.textLow,
+              ),
+            ),
+          const SizedBox(width: 4),
           Container(
             width: 34,
             height: 34,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: Colors.white.withValues(alpha: 0.12),
+              color: context.palette.text.withValues(alpha: 0.09),
             ),
             child: const Icon(Icons.chevron_right_rounded, size: 22),
           ),

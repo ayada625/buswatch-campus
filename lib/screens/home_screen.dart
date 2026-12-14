@@ -6,6 +6,8 @@ import '../data/bus_repository.dart';
 import '../models/bus_line.dart';
 import '../models/bus_stop.dart';
 import '../models/report.dart';
+import '../services/report_freshness.dart';
+import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_background.dart';
 import '../widgets/app_drawer.dart';
@@ -20,12 +22,14 @@ import '../widgets/ui_utils.dart';
 import 'add_report_screen.dart';
 import 'history_screen.dart';
 import 'line_detail_screen.dart';
+import 'statistics_screen.dart';
 
 class _HomeData {
   final List<BusLine> lines;
   final Map<int, List<BusStop>> stopsByLine;
   final List<Report> reports;
-  _HomeData(this.lines, this.stopsByLine, this.reports);
+  final Set<int> favorites;
+  _HomeData(this.lines, this.stopsByLine, this.reports, this.favorites);
 }
 
 class HomeScreen extends StatefulWidget {
@@ -66,7 +70,14 @@ class _HomeScreenState extends State<HomeScreen> {
       stops[l.id!] = await _repo.getStopsByLine(l.id!);
     }
     final reports = await _repo.getLatestReports(limit: 5);
-    return _HomeData(lines, stops, reports);
+    final favorites = await _repo.getFavoriteLineIds();
+    // Les signalements périmés restent dans l'historique, pas ici.
+    return _HomeData(
+      lines,
+      stops,
+      reports.where(isReportRecent).toList(),
+      {...favorites},
+    );
   }
 
   Future<void> _refresh() async {
@@ -77,6 +88,39 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       await f;
     } catch (_) {}
+  }
+
+  /// Lignes à afficher : les favorites d'abord, puis les autres.
+  List<BusLine> _visibleLines(_HomeData d) {
+    final found = _filter(d);
+    return [
+      ...found.where((l) => d.favorites.contains(l.id)),
+      ...found.where((l) => !d.favorites.contains(l.id)),
+    ];
+  }
+
+  Future<void> _toggleFavorite(_HomeData d, BusLine line) async {
+    final id = line.id!;
+    final favorite = !d.favorites.contains(id);
+
+    void apply(bool value) => setState(() {
+      if (value) {
+        d.favorites.add(id);
+      } else {
+        d.favorites.remove(id);
+      }
+    });
+
+    apply(favorite);
+    try {
+      await _repo.setFavorite(id, favorite);
+    } catch (_) {
+      if (!mounted) return;
+      apply(!favorite);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Impossible de modifier les favoris.')),
+      );
+    }
   }
 
   /// Recherche par code/nom de ligne OU nom d'arrêt.
@@ -94,7 +138,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _openLine(BusLine line) async {
-    await Navigator.push(context, appRoute<void>(LineDetailScreen(line: line)));
+    await Navigator.push(
+      context,
+      appRoute<void>(LineDetailScreen(line: line, repository: _repo)),
+    );
     _refresh();
   }
 
@@ -110,11 +157,22 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _openStatistics() async {
+    await Navigator.push(
+      context,
+      appRoute<void>(StatisticsScreen(repository: _repo)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return GradientScaffold(
       extendBodyBehindAppBar: true,
-      drawer: AppMenuDrawer(onReport: _openReportForm, onHistory: _openHistory),
+      drawer: AppMenuDrawer(
+        onReport: _openReportForm,
+        onHistory: _openHistory,
+        onStatistics: _openStatistics,
+      ),
       floatingActionButton: GlowButton(
         label: 'Signaler un bus',
         icon: Icons.add_location_alt_rounded,
@@ -124,8 +182,8 @@ class _HomeScreenState extends State<HomeScreen> {
       body: RefreshIndicator(
         onRefresh: _refresh,
         edgeOffset: _headerHeight,
-        color: AppColors.sky,
-        backgroundColor: AppColors.menu,
+        color: context.palette.accent,
+        backgroundColor: context.palette.menu,
         child: CustomScrollView(
           physics: const BouncingScrollPhysics(
             parent: AlwaysScrollableScrollPhysics(),
@@ -184,8 +242,7 @@ class _HomeScreenState extends State<HomeScreen> {
       child: TextField(
         controller: _searchCtrl,
         onChanged: (v) => setState(() => _query = v),
-        style: const TextStyle(color: Colors.white),
-        cursorColor: AppColors.sky,
+        cursorColor: context.palette.accent,
         decoration: InputDecoration(
           hintText: 'Rechercher une ligne ou un arrêt',
           prefixIcon: const Icon(Icons.search_rounded),
@@ -198,9 +255,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     setState(() => _query = '');
                   },
                 ),
-          enabledBorder: pill(AppColors.glassBorder),
-          focusedBorder: pill(AppColors.sky, 1.6),
-          border: pill(AppColors.glassBorder),
+          enabledBorder: pill(context.palette.glassBorder),
+          focusedBorder: pill(context.palette.accent, 1.6),
+          border: pill(context.palette.glassBorder),
         ),
       ),
     );
@@ -211,10 +268,10 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
+          Icon(
             Icons.error_outline_rounded,
             size: 48,
-            color: AppColors.danger,
+            color: context.palette.danger,
           ),
           const SizedBox(height: 8),
           const Text('Erreur de chargement des données'),
@@ -225,7 +282,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildContent(_HomeData data) {
-    final lines = _filter(data);
+    final lines = _visibleLines(data);
 
     return SliverMainAxisGroup(
       slivers: [
@@ -250,6 +307,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   line: lines[i],
                   stopCount: data.stopsByLine[lines[i].id]?.length,
                   onTap: () => _openLine(lines[i]),
+                  isFavorite: data.favorites.contains(lines[i].id),
+                  onToggleFavorite: () => _toggleFavorite(data, lines[i]),
                 ),
               ),
             ),
@@ -330,9 +389,11 @@ class _HomeHeader extends StatelessWidget {
                   filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
                   child: Container(
                     decoration: BoxDecoration(
-                      color: AppColors.navy.withValues(alpha: 0.72),
+                      color: context.palette.background.first.withValues(
+                        alpha: 0.78,
+                      ),
                       border: Border(
-                        bottom: BorderSide(color: AppColors.glassBorder),
+                        bottom: BorderSide(color: context.palette.glassBorder),
                       ),
                     ),
                   ),
@@ -349,7 +410,7 @@ class _HomeHeader extends StatelessWidget {
                 opacity: 1 - t,
                 child: const Row(
                   children: [
-                    BusMark(size: 26),
+                    BusLogoTile(size: 30, glow: false),
                     SizedBox(width: 10),
                     Text(
                       'BusWatch Campus',
@@ -407,7 +468,7 @@ class _HomeHeader extends StatelessWidget {
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
                                         fontSize: 14,
-                                        color: AppColors.textMid,
+                                        color: context.palette.textMid,
                                       ),
                                     ),
                                   ],
@@ -490,7 +551,7 @@ class _SectionTitle extends StatelessWidget {
             onPressed: onAction,
             child: Text(
               actionLabel!,
-              style: const TextStyle(color: AppColors.sky),
+              style: TextStyle(color: context.palette.accent),
             ),
           ),
       ],
@@ -507,9 +568,9 @@ class _EmptyMessage extends StatelessWidget {
     padding: const EdgeInsets.all(24),
     child: Column(
       children: [
-        Icon(icon, size: 40, color: AppColors.textLow),
+        Icon(icon, size: 40, color: context.palette.textLow),
         const SizedBox(height: 8),
-        Text(text, style: TextStyle(color: AppColors.textLow)),
+        Text(text, style: TextStyle(color: context.palette.textLow)),
       ],
     ),
   );

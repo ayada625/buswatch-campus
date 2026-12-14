@@ -39,13 +39,18 @@ la fréquence des signalements pour garder des données exploitables.
 |---|---|
 | Consultation des lignes | Liste des lignes de bus, avec leurs arrêts dans l'ordre du trajet. |
 | Recherche | Un champ de recherche filtre la liste des lignes par numéro ou nom de ligne **et** par nom d'arrêt (insensible à la casse, sensible aux accents). |
-| Derniers signalements | Les signalements les plus récents sont affichés sur l'écran d'accueil. |
-| Détail d'une ligne | Parcours de la ligne avec le dernier arrêt où le bus a été signalé et les heures estimées (ETA) aux arrêts suivants. Un signalement de plus de **90 minutes** n'est plus pris en compte. |
+| Derniers signalements | Les signalements de moins de 30 minutes sont affichés sur l'écran d'accueil. |
+| Lignes favorites | L'étoile d'une carte met la ligne en favori : les favorites sont affichées en premier (table SQLite `favorites`). |
+| Détail d'une ligne | Parcours de la ligne avec le dernier arrêt où le bus a été signalé et les heures estimées (ETA) aux arrêts suivants. Un signalement de plus de **30 minutes** est périmé : il ne sert plus à l'ETA et l'écran affiche « Aucun signalement récent ». |
 | Signalement | Formulaire : ligne, arrêt, état (`PASSAGE`, `COMPLET`, `RETARD`, `PANNE`) et affluence (1 faible, 2 moyenne, 3 élevée). |
-| Anti-spam | Un nouveau signalement sur la même ligne est refusé pendant 2 minutes. |
+| Anti-spam | Un nouveau signalement sur la même ligne est refusé pendant 2 minutes, avec un compte à rebours « Réessayez dans 1:42 ». |
 | Calcul de l'ETA | Heures d'arrivée estimées, calculées en cumulant les durées entre arrêts. |
-| Menu et historique | Menu latéral (accueil, nouveau signalement, historique). L'historique liste tous les signalements enregistrés, regroupés par jour (Aujourd'hui, Hier, date) et filtrables par état. |
-| Design animé | Thème sombre bleu, cartes en verre dépoli, logos de bus, en-tête qui se réduit au défilement, apparition en cascade des listes, transitions de pages avec animation Hero, boutons réactifs au toucher. Les animations se coupent si l'option « réduire les animations » du téléphone est active. |
+| Menu et historique | Menu latéral (accueil, nouveau signalement, historique, statistiques). L'historique liste tous les signalements enregistrés, regroupés par jour (Aujourd'hui, Hier, date) et filtrables par état. |
+| Statistiques | Camembert des états de tous les signalements enregistrés, avec nombres et pourcentages (`fl_chart`). |
+| Actualisation | Tirer vers le bas recharge l'accueil, le détail d'une ligne, l'historique et les statistiques. |
+| Mode clair et sombre | L'application suit le réglage du téléphone. |
+| Icône | Icône de bus propre à l'application (`flutter_launcher_icons`). |
+| Design animé | Thème bleu, cartes en verre dépoli, logos de bus, en-tête qui se réduit au défilement, apparition en cascade des listes, transitions de pages avec animation Hero, boutons réactifs au toucher. Les animations se coupent si l'option « réduire les animations » du téléphone est active. |
 | Stockage local | Les données sont conservées sur le téléphone dans une base SQLite, créée et remplie avec 4 lignes de Nador au premier lancement. |
 
 ## 3. Technologies
@@ -58,6 +63,8 @@ la fréquence des signalements pour garder des données exploitables.
 | **path** | `^1.9.0` | Construction du chemin du fichier de base de données. |
 | **intl** | `0.20.3` | Formatage des heures à l'écran (`DateFormat('HH:mm')`, par exemple « 08:16 » pour une ETA), dans `widgets/ui_utils.dart`. |
 | **material_ui** | `^1.1.0` | Composants d'interface (Material). |
+| **fl_chart** | `^1.3.2` | Camembert de l'écran Statistiques. |
+| **flutter_launcher_icons** | `^0.14.4` (développement) | Génération de l'icône Android. |
 
 ## 4. Architecture
 
@@ -68,7 +75,8 @@ passent par le repository.
 lib/
 ├── main.dart                  Point d'entrée : initialise SQLite et DemoSeeder, puis thème et HomeScreen
 ├── theme/
-│   └── app_theme.dart         Palette (AppColors) et thème sombre global (AppTheme)
+│   ├── app_theme.dart         Thèmes clair et sombre (AppTheme) et couleurs communes
+│   └── app_palette.dart       Couleurs propres à chaque mode (context.palette)
 ├── models/                    MODELS : objets métier
 │   ├── bus_line.dart            BusLine   (id, name)
 │   ├── bus_stop.dart            BusStop   (id, lineId, name, stopOrder, minsFromPrev)
@@ -79,10 +87,12 @@ lib/
 │   └── demo_seeder.dart         Données initiales : 4 lignes de Nador (5 à 6 arrêts chacune) + 2 signalements
 ├── services/                  SERVICES : règles métier, sans accès au stockage
 │   ├── anti_spam.dart           Règle des 2 minutes entre deux signalements
+│   ├── report_freshness.dart    Un signalement expire après 30 minutes
 │   └── eta_calculator.dart      Calcul des heures d'arrivée estimées
 ├── screens/                   UI : écrans et accès aux données du formulaire
 │   ├── home_screen.dart                     Accueil : en-tête animé, recherche, lignes, derniers signalements
 │   ├── history_screen.dart                  Historique des signalements (par jour, filtre par état)
+│   ├── statistics_screen.dart               Camembert des états
 │   ├── line_detail_screen.dart              Détail d'une ligne et ETA
 │   ├── add_report_screen.dart               Formulaire de signalement
 │   ├── report_form_gateway.dart             Contrat de données du formulaire + version en mémoire (tests)
@@ -115,11 +125,13 @@ Beni Ensar — Corniche — FPN, Cité Universitaire — EST Nador), avec 5 ou 6
 
 ### Base de données
 
-Fichier `buswatch.db` (version 1, clés étrangères activées), trois tables :
+Fichier `buswatch.db` (version 2, clés étrangères activées), quatre tables. Une base créée en
+version 1 est mise à niveau sans perte : seule la table `favorites` est ajoutée.
 
 - `bus_lines(id, name)`
 - `bus_stops(id, line_id, name, stop_order, mins_from_prev)`
 - `reports(id, line_id, stop_id, status, crowd_level, created_at)`
+- `favorites(line_id)`
 
 `created_at` est stocké en texte ISO 8601 (`DateTime.toIso8601String()`), `status` en texte
 (`PASSAGE`, `COMPLET`, `RETARD`, `PANNE`).
@@ -133,6 +145,8 @@ Fichier `buswatch.db` (version 1, clés étrangères activées), trois tables :
 | `getStopsByLine(int lineId)` | Arrêts d'une ligne, triés par `stop_order`. |
 | `getLatestReports({int limit = 5})` | Derniers signalements, du plus récent au plus ancien. |
 | `getLastReportForLine(int lineId)` | Dernier signalement d'une ligne (ETA et anti-spam). |
+| `getFavoriteLineIds()` / `setFavorite(int lineId, bool favorite)` | Lire et modifier les lignes favorites. |
+| `getStatusCounts()` | Nombre de signalements par état (statistiques). |
 | `insertReport(Report report)` | Enregistre un signalement et renvoie son identifiant. |
 
 ## 5. Fonctionnement détaillé
@@ -188,7 +202,7 @@ liste d'arrêts est vide ou si l'arrêt signalé n'y figure pas ; un arrêt sans
 pas dans le résultat, mais sa durée reste comptée.
 
 **Durée de validité.** Côté interface, le détail d'une ligne ignore un signalement vieux de plus
-de 90 minutes (`kReportMaxAge`, dans `line_detail_screen.dart`) : sans signalement récent, aucune
+de 30 minutes (`kReportMaxAge`, dans `services/report_freshness.dart`) : sans signalement récent, aucune
 ETA n'est affichée.
 
 ## 6. Répartition des responsabilités
@@ -258,12 +272,21 @@ flutter test test/home_history_screens_test.dart
 |---|---|
 | `anti_spam_test.dart` | Aucun signalement précédent, après 1 minute, exactement 2 minutes, après 3 minutes, arrondi des secondes. |
 | `eta_calculator_test.dart` | Exemple 08h10, dernier arrêt, liste vide, arrêt intermédiaire, minuit, arrêt inconnu, désordre, arrêt sans identifiant. |
-| `add_report_screen_test.dart` | Validation des champs, présélection de la ligne, réinitialisation de l'arrêt, envoi réussi, blocage anti-spam, double soumission. |
+| `add_report_screen_test.dart` | Validation des champs, présélection de la ligne, réinitialisation de l'arrêt, envoi réussi, blocage anti-spam et compte à rebours, double soumission. |
 | `repository_report_form_gateway_test.dart` | Conversion lignes et arrêts, `createdAt` pour l'anti-spam, insertion du `Report` (avec un faux repository, sans base SQLite). |
-| `widget_test.dart` | Code de ligne, `formatHm`, `relativeTime` et widget `LineCard`. |
-| `home_history_screens_test.dart` | Accueil (lignes, recherche par ligne et par arrêt, aucun résultat, menu vers l'historique) et historique (regroupement par jour, filtre par état), avec un faux repository et les animations réduites. |
+| `widget_test.dart` | Code de ligne, `formatHm`, `relativeTime`, format du compte à rebours, expiration et widget `LineCard`. |
+| `home_history_screens_test.dart` | Accueil (lignes, recherche par ligne et par arrêt, aucun résultat, menu), favoris, expiration à 30 minutes, statistiques, historique et mode clair, avec un faux repository et les animations réduites. |
 
 ## 9. Générer l'APK release
+
+Pour régénérer l'icône après une modification du logo :
+
+```bash
+flutter test tool/generate_icon_test.dart
+dart run flutter_launcher_icons
+```
+
+Puis, pour l'APK :
 
 ```bash
 flutter build apk --release
