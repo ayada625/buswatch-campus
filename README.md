@@ -221,12 +221,11 @@ Le projet est réalisé par un groupe de trois étudiants, chacun sur une branch
 
 | Membre | Branche | Responsabilités |
 |---|---|---|
-| **Membre 1** : interface | `feat/ui-home` | Thème et `main.dart`, écran d'accueil (recherche, lignes, derniers signalements), détail d'une ligne, widgets réutilisables et `ui_utils.dart`. |
-| **Membre 2** : données | `feat/sqlite-data` | Modèles `BusLine`, `BusStop` et `Report`, `DbHelper` (schéma SQLite), `BusRepository`, `DemoSeeder` (données de Nador), dépendances `sqflite`, `path` et `intl`. |
-| **Membre 3** : signalement et ETA | `feat/report-eta` | Formulaire de signalement (`AddReportScreen` et son accès aux données), service `AntiSpam`, service `EtaCalculator`, tests unitaires et de widget associés. |
+| **Aya Dahmani** : interface | `feat/ui-home` | Thème et `main.dart`, écran d'accueil (recherche, lignes, derniers signalements), détail d'une ligne, widgets réutilisables et `ui_utils.dart`. |
+| **Fatima zahrae kerroum** : données | `feat/sqlite-data` | Modèles `BusLine`, `BusStop` et `Report`, `DbHelper` (schéma SQLite), `BusRepository`, `DemoSeeder` (données de Nador), dépendances `sqflite`, `path` et `intl`. |
+| **Mohammad sammari** : signalement et ETA | `feat/report-eta` | Formulaire de signalement (`AddReportScreen` et son accès aux données), service `AntiSpam`, service `EtaCalculator`, tests unitaires et de widget associés. |
 
-L'intégration finale des trois parties a été faite sur les branches `fix/integration` et `fix/final-release`.
-
+sur la branche fix/integration(PR #4), puis les améliorations surfeat/ui-redesign (PR #5).
 ## 7. Installation et exécution
 
 ### Prérequis
